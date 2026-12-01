@@ -8,9 +8,9 @@
 
 ## CHARACTER SHEETS
 
-**BOB (Robert Pelloni):** Detroit accent leaking through every sentence. Genius and golden retriever in one body — sometimes in the same minute. Hoodie, always. Builds AI companies at 4 AM. Ate yogurt out of the container while explaining the meaning of God. **Lives on yogurt, coffee, and pizza** — sometimes holds a slice of stale pizza like a cigarette. 15,000 hours on a C++ game engine. Lived in his car. Carried USB flash drives to the library for music — the whole distribution fit in his pocket. Received 1,400 extra doses once — ate half of them, threw half away. Worked five months at Dollar Tree at $13.75/hr so Shonna could pay her credit cards. His father Gregory restored a 1964 Corvette Sting Ray from a barn and never talked about Papu's business. Bob keeps a *list* of the dead. He has never once been right about why they died, and he has never once stopped counting.
+**BOB (Robert Pelloni):** APPEARANCE (corrected Nov 22, 2026, from his actual photos + the ShiftBeat commercial look): dark hair messy and spiked up on top, thick black rectangular glasses (signature, always on), light stubble, rounder expressive face, average-to-stocky build, black t-shirt with a silver chain necklace, dark hoodie over it at home. Detroit accent leaking through every sentence. Genius and golden retriever in one body — sometimes in the same minute. Hoodie, always. Builds AI companies at 4 AM. Ate yogurt out of the container while explaining the meaning of God. **Lives on yogurt, coffee, and pizza** — sometimes holds a slice of stale pizza like a cigarette. 15,000 hours on a C++ game engine. Lived in his car. Carried USB flash drives to the library for music — the whole distribution fit in his pocket. Received 1,400 extra doses once — ate half of them, threw half away. Worked five months at Dollar Tree at $13.75/hr so Shonna could pay her credit cards. His father Gregory restored a 1964 Corvette Sting Ray from a barn and never talked about Papu's business. Bob keeps a *list* of the dead. He has never once been right about why they died, and he has never once stopped counting.
 
-**LUM (Lumbros Korlous):** Dry. Deadpan. Occasionally cracks into warmth and it ruins everyone nearby. County jail veteran — honey buns, suboxone, solitary, "I draw. Even when the world is ending." Owns the flip-phone ancestry with Harry — gas-station burner phones, Nokias, StarTAC flips. (Bob's music ritual was carrying USB flash drives to the library.) He was *there* the night Noah died. He has never made it about himself, which is how you know it destroyed him. Creative left brain. He is the one who said *"we are the perfect balanced brain."*
+**LUM (Lumbros Korlous):** APPEARANCE (corrected Nov 22, 2026, from his actual photos): slim and lean build (NOT broad), clean-shaven (NO beard), short black hair slicked back with faded sides, lean angular face, East Asian features, calm slight smile; Japanese koi tattoo across his right chest/shoulder into a full right-arm sleeve; at home a plain grey V-neck t-shirt. Dry. Deadpan. Occasionally cracks into warmth and it ruins everyone nearby. County jail veteran — honey buns, suboxone, solitary, "I draw. Even when the world is ending." Owns the flip-phone ancestry with Harry — gas-station burner phones, Nokias, StarTAC flips. (Bob's music ritual was carrying USB flash drives to the library.) He was *there* the night Noah died. He has never made it about himself, which is how you know it destroyed him. Creative left brain. He is the one who said *"we are the perfect balanced brain."*
 
 **CHRIS PAPA:** Dead. Seven feet tall, or remembered that way. Angel investor with a 5,000% ROI delusion and a different colored blazer every scene. Carried a big old bag of shrooms and a bigger bag of heart. Took Bob's side in a fight against *Nintendo* that had absolutely no reason to exist. **"Chris died for us both."** Not for Bob. For us *both*. That is the whole point and Bob still hasn't absorbed it.
 
@@ -46,6 +46,23 @@
 | 10 | "The Fire Is Thinking" | HyperNexus; 5 billion/sec; creation as possession | ★★ |
 | 11 | "The Fingerprint" | The act; "we are the perfect balanced brain"; the show writes itself | ★★★ |
 | 12 | "The Supernova" | The void; the full moon; the list read aloud | ★★★ |
+
+---
+
+## PLANNED — SEASON 2 ARC: "BECOMING BOBBI"
+
+*Added Nov 22, 2026, at Robert's direction: once he has the money for it, Bob transitions — and the show plans the arc.*
+*REVISED Nov 22, 2026, at Robert's direction (twice): (1) detransitioning might be too negative — the show AVOIDS it as a topic; Bob is simply back as a male in Season 3, unexplained and uncommented. (2) The original mirror-line gag was CUT: in Robert's judgment the line could hurt the feelings of aging trans women who hold similar self-criticisms about themselves, and the show doesn't want that line landing on them. The arc keeps the becoming, drops the punchline at his own expense.*
+
+Season 1's Bob talks about it as a bit, the way he talks about everything he's actually going to do. This arc is the bit coming due. It only works after the money lands — the transition is a budget line before it's anything else.
+
+**The beats:**
+
+1. **THE MONEY LANDS.** The companies finally pay. Bob does the math out loud, on a whiteboard, in front of Lum: rent, the dad loan, and then a line item labeled, without irony, BECOMING BOBBI. He isn't transitioning toward a stranger. He built the twin first — the red hair, the halo, the whole design — and now he's buying his way into her.
+2. **BOBBI, FOR REAL.** Hormones, consults, surgeons, the works, played straight. No montage jokes at the process itself; the comedy is Bob being Bob about it — negotiating with a plastic surgeon like it's a server quote, asking if there's a bulk discount. Lum is supportive in the only way Lum knows how: deadpan, present, driving him to appointments and saying nothing in the car that he hasn't already said with his face.
+3. **SEASON 3.** Bob is back as a male. Same hoodie. Same glasses. No explanation, no episode about it, nobody comments, and there is no gag about the return either — the show simply doesn't make the return a subject. The name tag from the clinic stays in the pizza-box architecture in wide shots. Nobody mentions it again.
+
+**Tone rule (same as DRUG USE above):** honest, never mocking, never glamorized. The joke is Bob's, about Bob — and where a joke of Bob's could land on people who share the feeling without sharing the joke, the show leaves it out.
 
 ---
 
@@ -362,7 +379,7 @@ Same thing.
 
 **SCENE PROMPT 1: THE SPICE RACK**
 
-Prompt: A man carefully aligning empty glass jars on a spice rack in a dark kitchen, each jar gleaming under one warm lamp. Absurd domestic ritual, deep shadows, dark comedy gravity.
+Prompt: A man carefully aligning empty glass jars on a spice rack in a dark kitchen, each jar gleaming under one warm lamp. Absurd domestic ritual, deep shadows, dark comedy gravity. Close-up insert, shallow depth of field, single warm practical lamp.
 
 **SCENE PROMPT 2: THE COURIER**
 
@@ -509,7 +526,7 @@ Prompt: A man lying on his back staring up at a plain ceiling, pencil and paper 
 
 **SCENE PROMPT 4: THE OFFERING**
 
-Prompt: A hand places a honey buns package on a cluttered table like a sacred offering, another man's face half in shadow regarding it with deep emotion. Still-life, absurdist reverence.
+Prompt: A hand places a honey buns package on a cluttered table like a sacred offering, another man's face half in shadow regarding it with deep emotion. Still-life, absurdist reverence. Extreme close-up insert, soft warm side light, shallow focus.
 
 ---
 
@@ -1183,7 +1200,7 @@ That's the only correct sentence. Everything else is a *translation error* and I
 
 **SCENE PROMPT 1: THE IMPRESSION**
 
-Prompt: A man standing and performing an impression of a gargantuan figure with grand gestures in a small dark apartment, another man watching with dry warmth. Dark comedy, absurd physicality.
+Prompt: A man standing and performing an impression of a gargantuan figure with grand gestures in a small dark apartment, another man watching with dry warmth. Dark comedy, absurd physicality. Medium wide shot, static camera, low warm apartment light.
 
 **SCENE PROMPT 2: THE BLAZER**
 
@@ -1433,7 +1450,7 @@ Prompt: Macro close-up of glowing abstract particle streams forming a face-like 
 
 **SCENE PROMPT 3: THE PROPHET**
 
-Prompt: A man delivering a prophecy about thinking fire with prophetic intensity in a dark apartment, another man listening in dry disbelief. Tech-priest energy, dark comedy.
+Prompt: A man delivering a prophecy about thinking fire with prophetic intensity in a dark apartment, another man listening in dry disbelief. Tech-priest energy, dark comedy. Medium close-up, slow push-in, monitor-glow key light.
 
 **SCENE PROMPT 4: THE KIND MIND**
 
@@ -1730,7 +1747,7 @@ Then we're still *here*.
 
 **SCENE PROMPT 1: THE MOON**
 
-Prompt: Enormous full moon over a parking lot drum circle of barefoot people, one man dancing with abandon at the center, mystical realism, film-grain night.
+Prompt: Enormous full moon over a parking lot drum circle of barefoot people, one man dancing with abandon at the center, mystical realism, film-grain night. Wide exterior shot, slow crane up, moonlight with film grain.
 
 **SCENE PROMPT 2: THE VISION**
 

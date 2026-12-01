@@ -3,15 +3,74 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
-## [1.3.1] - 2026-11-07
-### Added
-- Restored `MONOREPO.md`: monorepo structure doc cherry-picked from `backup/wip-leader-sync-20261107` (selective, without its 29 destructive `transcribeme/IMG_*` deletions) and updated with verified submodule map.
-- Registered `autositcom/` as a git submodule (`096e276`, `https://github.com/robertpelloni/autositcom.git`) via new `.gitmodules`; nested working tree verified clean with its `origin/task-1-config-schemas-5640157944374514955` already merged.
-- Tracked `.opencode/` session skills (hypernexus, hypernexus-ops, hypernexus-orchestrator, hypernexus-workflows) so agent session tooling is versioned.
-- Forward-merged `origin/jules-12770174946235540910-6ac5fcac` tip `86f25ec` (empty commit, same tree as `8c121ad`) into `main`; reverse-merged updated `main` back into both `jules-*` and `backup/` branches to prevent drift.
+## [1.7.7] - 2026-11-19
+### Fixed
+- README status corrected from v1.5.0 to match the actual release line (core content v1.7.6, 2026-11-17); canonical vs historical scripts labelled.
+- HANDOFF rewritten: its old "Next" list asked for work already shipped in v1.6.0/v1.7.0 (historical Kling indexing, canon-lint gate, markdown rendering, search pagination) — removed; only real blockers remain.
+### Decided
+- Dashboard/tray FROZEN — feature-complete, no further dashboard versions; Phase 4 (production) is the only active phase.
+- Parity twin KEPT: `sitcom script.txt` is the intentional byte-parity check twin for the corpus, used by `dashboard.py`.
+- Corpus fold FROZEN at 247 sessions: no partial fold of the 33 text-assignable transcripts, no diarization approval; fold only in one pass when all 108 restored transcripts have speaker assignments.
+- Legacy `catalog.db` tables to be DROPPED (`published_mcp_servers` 82, `links_backlog` 7, `published_skills` 0 — verified counts, not used by the dashboard); execution queued for a local checkout session with re-index verification (102 + 177 Kling prompts).
 
-### Not merged (intentional)
-- `backup/wip-leader-sync-20261107` deletions of 29 `transcribeme/IMG_*` binaries were rejected to preserve media progress; main retains all images.
+## [1.7.6] - 2026-11-14
+### Added
+- Dashboard viewer now includes `CORPUS_FOLD_PREVIEW.md` and `SPEAKER_CUES.md` (21 docs/screenplays total; every root `.md` is represented in the viewer or file library). Guarded by a new test (8 cases).
+### Fixed
+- Restarted the system tray (it had been running pre-v1.7 code since 2026-11-13) — verified its command line before stopping, new tray on current code, dashboard untouched.
+
+## [1.7.5] - 2026-11-14
+### Added
+- `SPEAKER_CUES.md`: machine-extracted self-ID/address cue evidence (with timestamps) for the 108 restored transcripts. Result: 33 files have lexical cues usable for per-file speaker maps; 75 have none and need listening/audio diarization. No labels invented — fold remains blocked on this, by design.
+
+## [1.7.4] - 2026-11-14
+### Added
+- Sandbox fold verdict in `CORPUS_FOLD_PREVIEW.md`: rebuild mechanics verified (349 sessions in a TEMP copy) but new sessions lack Bob/Lum labels — fold blocked on a speaker-assignment pass. Canonical corpus untouched.
+
+## [1.7.3] - 2026-11-14
+### Fixed
+- Ported hardcoded `C:\Users\hyper\Downloads\...` paths to repo-relative paths in 14 pipeline scripts (`canon_rewrite*`, `diff_new_sessions`, `extract_char_quotes`, `ingest_261005`, `insert_*`, `normalize_headers`, `patch_*`, `rebuild_combined`, `update_characters_episodes`) — they were dead on this machine. Guarded by a new test (7 cases total). Corrects a v1.7.0 roadmap note that wrongly claimed no Downloads paths remained.
+### Added
+- `CORPUS_FOLD_PREVIEW.md`: read-only diff showing a corpus rebuild would append **136 new unique sessions (4.32 MB)** as sessions 248+. Not executed — owner decision.
+
+## [1.7.2] - 2026-11-14
+### Added
+- Restored 108 missing transcripts into `transcribeme/` (from the Vibe migration's F: MP3-backup transcripts, rendered from whisper `vibe.json`; body-only to match repo `.txt` convention, no overwrites — 27 duplicate-named files already existed). These are raw inputs only: the master corpus (247 sessions) is **not** rebuilt; folding them in via `rebuild_combined.py`/deep-clean is a separate canon step for owner review. Full pairing report: `J:\Vibe_archive\VIBE_BACKUP_REPORT.md`.
+
+## [1.7.1] - 2026-11-14
+### Fixed
+- Strengthened all 17 validator-weak canonical Kling prompts (additive camera/lighting cue appended, original wording untouched): `validate_prompts.py` now reports canonical 102/102 with cue, 0 weak. Historical archive prompts (20 weak) intentionally left as-is for archive fidelity.
+
+## [1.7.0] - 2026-11-13
+### Added
+- Corpus search hits now carry their session header (`[N] ...`) in API + UI.
+- `transcribeme/validate_prompts.py` Kling validation report (dashboard Pipeline button too): canonical 102 → 85 with camera/lighting cue, 17 weak; historical 177 → 157 with cue, 20 weak. Report-only, non-gating.
+- Tray: `Dashboard Status (check)` menu item (notification + tooltip state) and `tray_runner.py --status` CLI.
+
+## [1.6.0] - 2026-11-13
+### Added
+- Historical Kling indexing: `extract_kling_prompts.py` now parses DARK (table format, 114), episode-1 (14) and full-series (49) into `kling_prompts_historical` (177 total); dashboard prompt explorer gains a Canonical/Historical source toggle.
+- `transcribeme/canon_lint.py` canon gate (Pop-Tarts negation, Rob/Lung labels, Noah conflation) wired into `build.ps1`.
+- Maintained tests `tests/test_dashboard.py` (5 stdlib unittest cases: search pagination, historical source, traversal guard, canon lint, all three historical formats) run by `build.ps1`.
+- Screenplay viewer renders markdown (headings/bold/lists/code/tables) with Plain toggle and Bob/Lum speaker filter; corpus search paginates (total + Previous/Next 50).
+
+## [1.5.0] - 2026-11-13
+### Added
+- Dashboard consolidated into one high-value-ordered page (Overview → Screenplays & Docs → Kling Prompts → Corpus Search → Library/Files → Pipeline & Scripts → Canon → System) with 36 tooltip/help markers, live `/api/status` (version from `VERSION.md`, corpus sha/parity, DB counts, uptime), one viewer for all 19 screenplays/Kling sources/docs (`/api/doc`, allowlisted), `/api/files` inventory (47 files with roles), real job output for check/stats/re-index/rebuild (exit code + stdout, never faked success), speaker highlighting in corpus search, and `/api/log`.
+- `build.ps1`: compile-all + corpus check/stats + prompt re-index + HTML rebuild, non-zero on failure.
+
+### Changed
+- Default dashboard port 8080 → **8765** (`127.0.0.1`): 8080 on this laptop is owned by another local service (`node server/ai_proxy.js`, left untouched). Launchers/tray/docs updated; identity-checked single-instance guard.
+- Archived root `.tmp_*.txt` CDP scratch files to `archive/tmp_20261113/` (nondestructive move, restorable).
+
+### Fixed
+- Tray never appeared on Windows: gate required `$DISPLAY` (Unix-only). Now tray on win32/Darwin/`$DISPLAY`, dashboard child hidden + BelowNormal + logged, external dashboard detected via `/api/status`.
+- Dashboard XSS/escaping in prompt cards, broken dead `showTab()` code, hardcoded version/metrics, silent subprocess failures in pipeline actions.
+- `manage_corpus.py --stats` byte count undercounted (CRLF translation); now uses file size (6,163,756).
+
+## [1.4.0] - 2026-11-04
+### Added
+- Created `tray_runner.py`: Cross-platform desktop system tray controller with options to launch the dashboard in a browser, start/stop/restart dashboard processes, run corpus integrity audits, and quit all running services.
 
 ## [1.3.0] - 2026-11-04
 ### Added
