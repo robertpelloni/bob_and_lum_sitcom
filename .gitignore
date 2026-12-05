@@ -31,3 +31,7 @@ transcribeme/_recovered_20261108/
 # Runtime logs (generated)
 dashboard.log
 dashboard.log.err
+
+# HyperNexus runtime state (never track)
+.hypernexus/
+**/.hypernexus/
