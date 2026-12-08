@@ -63,3 +63,24 @@
 - `production/gemini_generate.py` automates the Nov 22 recipe via Edge CDP: fresh chat per clip, 4 corrected reference photos attached, verbatim shotlist prompt, Create video tool, wait, download, auto-move to `production/S1E1/clips/E1-XX.mp4`. Run: `python production/gemini_generate.py --clip E1-11` or `--batch 12-18`.
 - Proven tonight: refs attach (hidden `input[type=file]` fed directly — file-chooser interception never fires in this Edge build; the inputs materialize only after the upload surface is clicked with REAL mouse events), Create video tool selects, prompt sends verbatim, download+capture flow works (used earlier tonight to harvest E1-01..E1-10).
 - BLOCKER hit mid-run: the Google session in Edge dropped to SIGNED OUT (was Robert Pelloni earlier in the evening; verified stable signed-out across 48s). The one E1-11 attempt sent while auth was transitioning produced no capturable video (anonymous chats aren't retrievable). Generation of E1-11..E1-18 resumes the moment Robert re-signs into gemini.google.com in Edge; then `--batch 11-18` runs unattended.
+
+
+## Edge CDP :9222 troubleshooting (v1.8.6)
+
+**Symptom:** `--remote-debugging-port=9222` is on Edge's command line but `http://127.0.0.1:9222/json/version` refuses connections.
+
+**Root cause:** Chrome 136+ (Edge inherits the behavior) silently ignores the
+remote-debugging flags when the browser runs on the DEFAULT user data dir
+unless `--user-data-dir` is passed **explicitly**. Edge's auto-update relaunch
+(observed 2026-12-08 04:14 with `--restore-last-session`) preserves the port
+flag but drops the explicit dir switch, so the debug socket never binds. The
+flag itself is fine — a throwaway profile on :9223 binds in seconds.
+
+**Fix:** run `start_edge_cdp.vbs` (or `start_edge_cdp.ps1`). It quits Edge and
+relaunches with `--remote-debugging-port=9222 --user-data-dir="...User Data"
+--restore-last-session`, then verifies the port. Tabs restore; the profile is
+untouched. Run it when no downloads or generations are in flight.
+
+**Lesson for the harness:** after any Edge update/restart, check
+`/json/version` before trusting a green command line — the flag lying on the
+process list is not proof the socket exists.

@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.6] - 2026-12-08
+### Fixed — Edge CDP :9222 root cause identified and reduced to one click
+- Diagnosis: the debug flag works fine in Edge 158 (throwaway profile bound :9223 in 3s), so the dead :9222 was never a broken Edge. Chrome 136+ (Edge inherits) **silently ignores `--remote-debugging-port` on the default user data dir unless `--user-data-dir` is passed explicitly** — and Edge's 4:14 AM auto-update relaunch (`--restore-last-session`) kept the port flag but dropped the explicit dir switch. Net effect: flag on the command line, nothing listening.
+- Added `start_edge_cdp.ps1` / `.vbs`: idempotent one-click recovery (quits Edge, relaunches with the explicit `--user-data-dir` + port + session restore, verifies the port bound). Tabs restore; no profile reset.
+### Ops
+- Restored the two dead local services from the previous cycle: dashboard :8765 (PID 44440, all routes 200 — the earlier "anomalies" were my probe guessing a nonexistent `/api/corpus` route and a warm-up transient, not bugs) and the tray (pythonw PID 54376, tray_runner alive, stale `tray.pid` 79112 handled correctly by the single-instance guard).
+
 ## [1.8.5] - 2026-12-08
 ### Fixed
 - `production/gemini_generate.py` is **now genuinely episode-generic** (the 1.8.2 claim was false — see correction above). `--episode S1E2` derives the shotlist and clips dir from the episode folder; `--batch` resolves clip IDs from the shotlist itself instead of hardcoding `E1-` (S1E2 clips are `E2-xx`, so the old prefix would have failed every episode after the first). All six replacements anchor-asserted this time.
