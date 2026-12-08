@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.8] - 2026-12-08
+### Fixed — dashboard request queueing (head-of-line blocking)
+- `dashboard.py` now serves on a `ThreadingServer` (one thread per connection, daemon threads). The stock `TCPServer` handled ONE request at a time while two handlers do seconds of work (`/api/search` scans the 6MB corpus line by line; `/api/check` spawns a subprocess), so the UI's parallel fetches serialized: measured 23.8s first-hit `/api/status`, and a 5-request burst crawled to 3.14s wall with `/api/log` waiting 3.1s behind `/api/search`. After: same burst 0.99s wall (equal to the slowest request), 0.72s on re-burst. The dashboard UI fires several fetches per page load, so this hit every page.
+- `run_action` subprocesses (canon lint, corpus stats) now spawn with `CREATE_NO_WINDOW | BELOW_NORMAL` — the module docstring promised "all heavy work runs BelowNormal" but the dashboard's own children never got the flag.
+- `tray_runner.py`: the 2s `/api/status` alive-check was a false-negative generator (a busy server answers slowly; "not alive" made Start spawn a second dashboard onto an occupied port -> bind error, exit 2). Now 5s. Both `open()` (log file) and `Popen()` (child spawn) are guarded: a logging problem or a spawn failure must not kill the tray holding `server_lock` with no icon and no dashboard.
+### Tests
+- `tests/test_dashboard.py` runs the same `ThreadingServer` production runs (a serial server under test would never catch this regression) and pins it: `ConcurrencyTests.test_slow_request_does_not_block_others` drives a 1.5s handler and asserts a parallel fast request completes under 1s. Suite 38/38.
+- The three `transcribeme` test imports moved to the repo's runpy loader convention (`_tm()`), retiring their static-unresolvable-import findings the same way v1.8.5 retired the ModuleSpec surface.
+
 ## [1.8.7] - 2026-12-08
 ### Added
 - `production/run_episode.py`: the one-command episode pipeline (PREFLIGHT -> GENERATE -> CLIP-QC -> GATE -> ASSEMBLE), replacing the three-tool manual sequence that lived in an agent's head. Exit-code contract: 0 done / 2 environment blocked (human action fixes it: sign in or run the launcher) / 1 stage failed. Preflight refuses to generate anything when CDP is dead, so a half-finished episode can never be blamed on a dead browser. Every stage idempotent; `--from-stage` resumes surgically.

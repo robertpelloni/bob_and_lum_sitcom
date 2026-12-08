@@ -139,7 +139,14 @@ def list_files():
 
 def run_action(argv):
     try:
-        r = subprocess.run([sys.executable]+argv, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=180)
+        # CREATE_NO_WINDOW: no console flash. BELOW_NORMAL: the docstring
+        # promises "all heavy work runs BelowNormal" — the tray keeps its
+        # promise for corpus checks, and this is where the dashboard's own
+        # subprocesses (canon lint, corpus stats) are spawned.
+        flags = 0
+        if os.name == "nt":
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | 0x00004000
+        r = subprocess.run([sys.executable]+argv, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=180, creationflags=flags)
         out = (r.stdout + "\n" + r.stderr).strip()
         return {"ok": r.returncode == 0, "returncode": r.returncode, "output": out[-4000:], "message": "OK" if r.returncode == 0 else f"Exited {r.returncode} - see output"}
     except Exception as e:
@@ -386,10 +393,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path in routes: return self.send_json(run_action(routes[self.path]))
         return self.send_text("not found", code=404)
 
+class ThreadingServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    """One thread per connection.
+
+    Why: the stock TCPServer handles ONE request at a time, and two of our
+    handlers do seconds of work (/api/search scans the 6MB corpus line by
+    line; /api/check spawns a subprocess). Measured effect before this fix:
+    a parallel burst of 5 UI fetches serialized to ~3.1s wall (the fast
+    /api/log route alone waited 3.1s behind /api/search), and first-hit
+    /api/status clocked 23.8s behind queued work. The dashboard UI fires
+    several fetches at once, so head-of-line blocking hit every page load.
+    daemon_threads=True: never block interpreter exit on a stuck client.
+    """
+    daemon_threads = True
+
+
 def run_server(port, host):
     lower_self_priority(); Handler.port = port; socketserver.TCPServer.allow_reuse_address = True
     try:
-        httpd = socketserver.TCPServer((host, port), Handler)
+        httpd = ThreadingServer((host, port), Handler)
     except OSError as e:
         print(f"ERROR: cannot bind {host}:{port} ({e}). Is another dashboard/service using it? Try --port 8766.", flush=True); raise SystemExit(2)
     with httpd:

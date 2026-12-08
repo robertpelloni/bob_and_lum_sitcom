@@ -37,7 +37,10 @@ def write_pidfile():
 
 def dashboard_alive(port):
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=2) as r:
+        # timeout 2s -> 5s: /api/status can exceed 2s while the server is
+        # chewing a corpus scan, and a false "not alive" makes Start spawn a
+        # second dashboard onto an occupied port (bind error, exit 2).
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=5) as r:
             return json.loads(r.read().decode()).get("app") == "bob-and-lum-dashboard"
     except Exception:
         return False
@@ -63,9 +66,24 @@ def start_server(port=DEFAULT_PORT):
         flags = 0
         if os.name == "nt":
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | 0x00004000  # no window + BELOW_NORMAL
-        log = open(LOG_PATH, "a", encoding="utf-8")
-        dashboard_process = subprocess.Popen([sys.executable, str(DASHBOARD_SCRIPT), "--port", str(port), "--host", "127.0.0.1"],
-            cwd=str(REPO_ROOT), stdout=log, stderr=log, creationflags=flags)
+        # open() can throw (locked/removed log, permissions). Falling back to
+        # DEVNULL keeps the dashboard alive — a logging problem must not take
+        # the service down with it.
+        try:
+            log = open(LOG_PATH, "a", encoding="utf-8")
+        except OSError as e:
+            print(f"dashboard.log not writable ({e}); child logs to DEVNULL")
+            log = subprocess.DEVNULL
+        try:
+            dashboard_process = subprocess.Popen([sys.executable, str(DASHBOARD_SCRIPT), "--port", str(port), "--host", "127.0.0.1"],
+                cwd=str(REPO_ROOT), stdout=log, stderr=log, creationflags=flags)
+        except OSError as e:
+            # Popen throws when the interpreter vanished or flags are rejected
+            # for this host; the tray must survive and SAY SO rather than die
+            # holding the server_lock with no icon and no dashboard.
+            print(f"failed to spawn dashboard: {e}")
+            dashboard_process = None
+            return
         print(f"Started dashboard http://127.0.0.1:{port} (PID {dashboard_process.pid}, BelowNormal, log dashboard.log)")
 
 def stop_server():
