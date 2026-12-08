@@ -36,6 +36,20 @@ None locally. Latency normal post-v1.8.8 (threaded server): `/api/status` 0.14s,
 - **v1.8.8 (fixed, committed `a07a843`)**: head-of-line request queueing — serial `TCPServer` + multi-second handlers = 23.8s first-hit `/api/status`, 3.14s burst wall. Fixed with `ThreadingServer`; same burst now 0.99s.
 - **Probe-methodology note (not a product bug)**: the prompts season `<select>` contract is `all|1|2`; a probe setting `value=''` matches no option and legitimately renders the "No prompts match." empty state. Verified against `filterPrompts()` source before concluding anything.
 
+## Prioritized fix plan (Phase 5 deliverable)
+
+**P0 — blockers**
+- Edge CDP `:9222` dead (flag on the cmdline, no listener — Chrome 136+ default-profile restriction). Owner action: double-click `start_edge_cdp.vbs`. Blocks generation, the Muse.ai dispatch, and the Edge half of this audit. *(Nothing repo-side can fix it — it is a browser-launch configuration on the user's desktop.)*
+
+**P1 — functional bugs (both found and fixed this session)**
+- Dashboard head-of-line request queueing: serial `TCPServer` + multi-second handlers = 23.8s first-hit `/api/status`, 3.14s burst wall. Fixed by `ThreadingServer` (commit `a07a843`); same burst 0.99s. Pinned by `ConcurrencyTests`.
+- `gemini_generate.py` upload ladder: extracted ladder had a missing `return` (would TypeError on first live run) — caught by the new contract tests before any Gemini chat was burned (commit `eb9fdec`). Also hardened `json.loads` on eval results and `nodeIds` normalization.
+
+**P2 — polish / open items**
+- Tray menu items have never been human-sighted (handlers code-reviewed; pixels unverified). One right-click confirms.
+- E1-01 needs a re-render (wrong Lum likeness discovered during clip recovery) — creative/QC item queued behind the P0.
+- Open creative call: caption wording "(beat)" vs "(dead silence)".
+
 ## Blocked halves (need one human action)
 - **Edge CDP :9222**: the target Edge runs `--remote-debugging-port=9222 --restore-last-session` WITHOUT the explicit `--user-data-dir` Chrome 136+ requires — flag present, nothing listening. One double-click of `start_edge_cdp.vbs` fixes it (~10s, tabs restore). Until then: Phase 1 attach, Phase 2 browser sweep via Edge, Phase 3 cloud-interface checks in the signed-in Gemini session, and Phase 4 Muse.ai coordination cannot run.
 - **Muse.ai dispatch** (Phase 4) and the multi-model consensus request both ride on :9222 as well.

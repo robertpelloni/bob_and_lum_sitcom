@@ -1,5 +1,32 @@
 # IDEAS: Creative Expansions & Technical R&D
 
+> Status note (2026-12-08): ideas 1-2 below are SHIPPED (dashboard v1.8.x, tray,
+> `production/` pipeline incl. generation harness + dialogue gate + assembler).
+> They stay as historical design intent. Section 3 onward is the live backlog.
+
+## 3. Continuity & Likeness Guard (the E1-01 lesson, productized)
+- E1-01 shipped with the WRONG Lum likeness and nobody caught it until clip recovery. Build a `production/check_likeness.py`:
+  - Embed the 4 reference photos (CLIP or face-embedding model) and each clip's boundary frames; flag any clip whose nearest-ref distance exceeds a threshold.
+  - Wire into `run_episode.py`'s CLIP-QC stage so a wrong-face render fails the gate, not the review.
+- Aggressive version: per-character crop classifier trained on the reference set, so it also catches "right face, wrong outfit".
+
+## 4. Best-of-N Takes with the Dialogue Gate as Judge
+- Generate 2-3 candidate takes per shot; score each with `verify_dialogue` (wording match) + a prosody/energy heuristic; auto-assemble the winners. The gate already proves wording — extend it to RANK, not just accept.
+- Keeps the shotlist as the single source of truth; the scorer turns from gatekeeper into casting director.
+
+## 5. Animatic Before Pixels
+- Render a storyboard animatic (boundary frames + Ken Burns pan + scratch TTS read of the shotlist dialogue) BEFORE spending generation quota. Review pacing in 20 minutes instead of after 8 clips. ffmpeg-only, zero model cost.
+- Doubles as the S2E1 table-read artifact.
+
+## 6. TTS Voice Ladder for Bob & Lum
+- Phase A: open-source (Coqui/Piper) fine-tune on `transcribeme` audio for a Detroit-cadence scratch track (feeds the animatic).
+- Phase B: ElevenLabs professional voices once the owner picks providers — keep the SAME SSML timing spec so animatic and final share an edit.
+- The dialogue gate transcribes renders already; add a WER-vs-shotlist report to the voice eval loop.
+
+## 7. Pipeline Portability Study (Rust/Go core)
+- `run_episode.py` orchestrates 5 tools via subprocess; the ffmpeg/QC hot paths are I/O bound. Port the QC + assembly core to a single static Rust binary (`bob-lum-produce`) for the laptop fleet; keep the Python orchestrator as the UX layer. Real payoff: one binary for contributors, no interpreter matrix (the py-3.12-only faster-whisper pin is exactly the friction this removes).
+
+
 ## 1. Web-Based Consolidated Sitcom Dashboard
 - Build a lightweight single-page application (Vue, React, or vanilla Web Components) running locally via a simple backend server or static bundle:
   - **Single Consolidated Page Layout**: Eliminate deep navigation hierarchies. Provide tabs or collapsible split panes:
