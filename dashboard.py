@@ -9,7 +9,7 @@ Usage: python dashboard.py [--port 8765] [--host 127.0.0.1]
 Default port 8765 (8080 is contested on this laptop by another local proxy).
 All heavy work runs BelowNormal so the desktop never hangs.
 """
-import argparse, hashlib, html, http.server, json, os, re, socketserver, sqlite3, subprocess, sys, threading, time, urllib.parse
+import argparse, hashlib, http.server, json, os, re, socketserver, sqlite3, subprocess, sys, threading, time, urllib.parse
 from pathlib import Path
 
 STARTED = time.time()
@@ -83,8 +83,12 @@ SCRIPT_DESCS = {
 
 def sha12(p):
     h = hashlib.sha256()
-    with open(p, "rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""): h.update(chunk)
+    try:
+        with open(p, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""): h.update(chunk)
+    except OSError:
+        # Corpus can be mid-restore/mid-sync; /api/status must never 500 on it.
+        return ""
     return h.hexdigest()[:12]
 
 _stats_cache = {}
@@ -142,7 +146,7 @@ def run_action(argv):
         return {"ok": False, "returncode": -1, "output": str(e), "message": str(e)}
 
 HTML_TEMPLATE = r"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bob &amp; Lum Sitcom - Unified Dashboard</title><style>
+<title>Bob &amp; Lum Sitcom - Unified Dashboard</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>"><style>
 :root{--bg:#0d1117;--card:#161b22;--border:#30363d;--text:#c9d1d9;--head:#f0f6fc;--acc:#58a6ff;--danger:#f85149;--ok:#3fb950;--bob:#58a6ff;--lum:#e3b341;--code:#090d13}
 *{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
 header{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
@@ -316,9 +320,11 @@ document.addEventListener('DOMContentLoaded',()=>{ loadStatus(); loadPrompts(); 
 
 class Handler(http.server.BaseHTTPRequestHandler):
     port = 8765
-    def log_message(self, fmt, *args):
+    # Signature must match BaseHTTPRequestHandler.log_message(format, *args);
+    # the old `fmt` name was an incompatible override (silent type-checker blocker).
+    def log_message(self, format, *args):
         try:
-            with open(LOG_PATH, "a", encoding="utf-8") as f: f.write("%s - %s\n" % (self.address_string(), fmt % args))
+            with open(LOG_PATH, "a", encoding="utf-8") as f: f.write("%s - %s\n" % (self.address_string(), format % args))
         except Exception: pass
     def send_json(self, obj, code=200):
         body = json.dumps(obj).encode("utf-8"); self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
@@ -354,11 +360,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             all_matches = []
             if query and CORPUS_PATH.exists():
                 session = ""
-                with open(CORPUS_PATH, encoding="utf-8", errors="replace") as f:
-                    for i, line in enumerate(f, 1):
-                        m = re.match(r"^\[(\d+)\]\s+(.+)$", line.strip())
-                        if m: session = line.strip()
-                        if query in line.lower(): all_matches.append({"line_num": i, "text": line.strip(), "session": session})
+                try:
+                    with open(CORPUS_PATH, encoding="utf-8", errors="replace") as f:
+                        for i, line in enumerate(f, 1):
+                            m = re.match(r"^\[(\d+)\]\s+(.+)$", line.strip())
+                            if m: session = line.strip()
+                            if query in line.lower(): all_matches.append({"line_num": i, "text": line.strip(), "session": session})
+                except OSError:
+                    pass  # corpus temporarily unreadable: return partial results, never 500
             page = all_matches[offset:offset+50]
             return self.send_json({"matches": page, "total": len(all_matches), "offset": offset, "truncated": len(all_matches) > offset + 50})
         return self.send_text("not found", code=404)
