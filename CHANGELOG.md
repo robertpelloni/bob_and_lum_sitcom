@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.5] - 2026-12-08
+### Fixed
+- `production/gemini_generate.py` is **now genuinely episode-generic** (the 1.8.2 claim was false — see correction above). `--episode S1E2` derives the shotlist and clips dir from the episode folder; `--batch` resolves clip IDs from the shotlist itself instead of hardcoding `E1-` (S1E2 clips are `E2-xx`, so the old prefix would have failed every episode after the first). All six replacements anchor-asserted this time.
+### Added
+- `tests/test_gemini_generate.py`: contract tests pinning the episode routing (right-episode lookup, wrong-episode rejection, shotlist-derived batch IDs, title-card exclusion, path derivation) — the exact surface where the silent no-op hid. Suite now 28/28.
+
 ## [1.8.4] - 2026-12-08
 ### Fixed
 - Dialogue matcher hardened after the first acceptance run exposed two scorer distortions (tests caught both):
@@ -23,7 +29,7 @@ Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
 ## [1.8.2] - 2026-12-08
 ### Added
-- `production/gemini_generate.py` is now episode-generic: `--episode S1E2` derives the shotlist, prompt tag, and clips dir from the episode folder (S1E2's 14-clip shotlist is ready to run the moment the auth window reopens).
+- ~~`production/gemini_generate.py` is now episode-generic~~ **[CORRECTED in 1.8.5: this never actually landed — the parameterization replaces silently matched nothing (they targeted function names the file doesn't use) and nothing asserted they applied. The harness stayed S1E1-hardcoded until 1.8.5. Lesson encoded in the new tests: edits to this file must be assert-guarded and contract-tested.]**
 - `tests/test_assemble.py`: unit coverage for the assembler's planning + QC math (shotlist-as-plan contract, measured-sum duration comparison, drift and decode-error detection) — all subprocess/ffprobe stubbed, runs in ~3s.
 ### Fixed
 - `production/assemble.py` `load_plan` leaked a raw `FileNotFoundError` for an unprepared episode; now exits with a clear message (found by the new test suite).

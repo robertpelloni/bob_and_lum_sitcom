@@ -19,7 +19,8 @@ Hard rules encoded here (from production/PRODUCTION.md lessons):
 
 Usage:
   python production/gemini_generate.py --clip E1-11 [--dry-run]
-  python production/gemini_generate.py --batch 11-15     (inclusive range)
+  python production/gemini_generate.py --batch 11-18            (inclusive range)
+  python production/gemini_generate.py --batch 1-14 --episode S1E2
 
 Safety: read-only against Gemini (generates + downloads only). Each run opens
 its own tab(s) on :9222 and closes only those. Existing user tabs untouched.
@@ -37,8 +38,8 @@ import urllib.request
 import websockets
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-SHOTLIST = REPO_ROOT / "production" / "S1E1" / "shotlist.csv"
-CLIPS_DIR = REPO_ROOT / "production" / "S1E1" / "clips"
+EPISODES_DIR = REPO_ROOT / "production"
+DEFAULT_EPISODE = "S1E1"
 DOWNLOADS = pathlib.Path(r"C:\Users\hyper\Downloads")
 CDP = "http://127.0.0.1:9222"
 
@@ -60,13 +61,49 @@ def http_json(url, method="GET"):
         return json.load(r)
 
 
-def load_clip(clip_id):
-    rows = list(csv.reader(io.StringIO(SHOTLIST.read_text(encoding="utf-8"))))
-    hdr = rows[0]
-    for r in rows[1:]:
+def shotlist_path(episode):
+    return EPISODES_DIR / episode / "shotlist.csv"
+
+
+def clips_dir(episode):
+    return EPISODES_DIR / episode / "clips"
+
+
+def shotlist_rows(episode):
+    path = shotlist_path(episode)
+    if not path.exists():
+        raise SystemExit(f"no shotlist at {path} (episode {episode} not prepared)")
+    rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8"))))
+    return rows[0], rows[1:]
+
+
+def load_clip(clip_id, episode=DEFAULT_EPISODE):
+    hdr, rows = shotlist_rows(episode)
+    for r in rows:
         if r and r[0] == clip_id:
             return dict(zip(hdr, r))
-    raise SystemExit(f"{clip_id} not in shotlist")
+    raise SystemExit(f"{clip_id} not in {episode} shotlist")
+
+
+def resolve_batch(episode, lo, hi):
+    """Map a numeric range onto the episode's clip IDs (title cards excluded).
+
+    IDs are taken from the shotlist itself — S1E1 clips are E1-xx and S1E2
+    clips are E2-xx, so hardcoding a prefix would break every new episode.
+    """
+    hdr, rows = shotlist_rows(episode)
+    kind_idx = hdr.index("kind")
+    out = []
+    for r in rows:
+        if not r:
+            continue
+        clip_id = r[0]
+        tail = clip_id.rsplit("-", 1)[-1]
+        if not tail.isdigit() or r[kind_idx] == "title card":
+            continue
+        if lo <= int(tail) <= hi:
+            out.append(clip_id)
+    return out
 
 
 class Page:
@@ -108,8 +145,8 @@ class Page:
         return res.get("value")
 
 
-async def generate_clip(clip_id, dry_run=False):
-    clip = load_clip(clip_id)
+async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
+    clip = load_clip(clip_id, episode)
     prompt = clip["prompt"]
     print(f"\n=== {clip_id}: {clip['action'][:80]}...")
     if dry_run:
@@ -254,8 +291,8 @@ async def generate_clip(clip_id, dry_run=False):
         final = [n for n in new if n.endswith(".mp4")]
         if final and not any(n.endswith((".crdownload", ".tmp")) for n in new):
             src = DOWNLOADS / sorted(final)[0]
-            dst = CLIPS_DIR / f"{clip_id}.mp4"
-            CLIPS_DIR.mkdir(parents=True, exist_ok=True)
+            dst = clips_dir(episode) / f"{clip_id}.mp4"
+            dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src), str(dst))
             print(f"  saved -> {dst.relative_to(REPO_ROOT)} ({dst.stat().st_size} bytes)")
             return dst
@@ -265,20 +302,23 @@ async def generate_clip(clip_id, dry_run=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--clip", help="clip id, e.g. E1-11")
-    ap.add_argument("--batch", help="inclusive range like 11-15")
+    ap.add_argument("--batch", help="inclusive numeric range like 11-18 (IDs from the shotlist)")
+    ap.add_argument("--episode", default=DEFAULT_EPISODE,
+                    help="production episode dir (default S1E1; S1E2 shotlist is ready)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    ids = []
     if a.clip:
         ids = [a.clip]
     elif a.batch:
-        lo, hi = a.batch.split("-")
-        ids = [f"E1-{i:02d}" for i in range(int(lo), int(hi) + 1)]
+        lo, hi = (int(x) for x in a.batch.split("-"))
+        ids = resolve_batch(a.episode, lo, hi)
+        if not ids:
+            ap.error(f"no clips in {a.episode} shotlist for range {a.batch}")
     else:
         ap.error("--clip or --batch required")
     for cid in ids:
         try:
-            asyncio.run(generate_clip(cid, dry_run=a.dry_run))
+            asyncio.run(generate_clip(cid, a.episode, dry_run=a.dry_run))
         except Exception as e:  # keep the batch going; report per clip
             print(f"  !! {cid} FAILED: {e}")
 
