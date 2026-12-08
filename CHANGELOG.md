@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.11] - 2026-12-08
+### Fixed — connection death no longer hangs the batch
+- `production/gemini_generate.py` `Page._read_loop`: when the CDP websocket dies (Edge crash mid-generation — exactly when it matters), every in-flight `cmd()` future used to await forever and the batch hung silently. The reader now fails those futures fast with "CDP connection lost mid-command" and clears the pending map. Found while writing transport tests; live-hang risk, not theoretical.
+### Added
+- `tests/test_gemini_page.py` (6 tests, fake websocket): out-of-order response correlation, async-events-between-commands non-deadlock (regression pin for the fileChooserOpened stall), `js` value unwrap + awaitPromise/returnByValue flags, unexpected-shape None, connection-loss fail-fast, pending-map hygiene.
+### Verified
+- Suite 50/50 (44 prior + 6 new) under both unittest and pytest; `gemini_generate.py --help` CLI contract (what run_episode.py drives) unchanged.
+
 ## [1.8.10] - 2026-12-08
 ### Added — the upload attach ladder is now contract-tested
 - `production/gemini_generate.py`: the UI-drift ladder extracted verbatim into `materialize_upload_inputs(pg, sleep=...)` — the 3-attempt orchestration (menu row -> submenu row -> Escape-and-retry, with seen-label exclusion so the sidebar's "Files" link can never be re-clicked) was inline and only debuggable LIVE against Edge CDP, the most expensive way to debug control flow. `tests/test_gemini_attach.py` (6 tests, fake CDP page) now pins every path: first-attempt attach, submenu second-attempt, inputs-without-click short circuit, the give-up error naming what was tried, the seen-label reset on the Escape retry, and menu-open failure. Only the embedded JS selectors remain live-validated-only.

@@ -139,6 +139,14 @@ class Page:
                 break
             if "id" in m and m["id"] in self.pending:
                 self.pending.pop(m["id"]).set_result(m)
+        # Reader exit = the connection is gone. WITHOUT this, an in-flight
+        # cmd() future awaits forever and the whole batch hangs — and Edge
+        # crashing mid-generation is exactly when that matters. Fail fast
+        # with a real exception instead (pinned by tests/test_gemini_page.py).
+        for fut in self.pending.values():
+            if not fut.done():
+                fut.set_exception(RuntimeError("CDP connection lost mid-command"))
+        self.pending.clear()
 
     async def cmd(self, method, params=None):
         self.seq += 1
