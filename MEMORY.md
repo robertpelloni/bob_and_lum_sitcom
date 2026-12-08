@@ -32,7 +32,8 @@
 ## Dashboard Runtime Facts (2026-11-13, v1.5.0)
 - Dashboard default port is **8765** (`127.0.0.1` only). Port 8080 on this laptop is `node server/ai_proxy.js` (another project, BelowNormal) — never kill/reuse it for this repo. Old docs/scripts saying 8080 are stale.
 - Corpus ground truth 2026-11-13: 6,163,756 bytes, 247 sessions, 258,350 lines (dashboard counts 258,351 with trailing newline), sha256 `c719b1dbd333…`, twin files byte-identical. Older docs citing 5,905,406 bytes counted CRLF-translated text.
-- `catalog.db` also contains legacy HyperNexus tables (`published_mcp_servers`, etc.) — not sitcom data, leave alone pending owner decision.
+- Legacy HyperNexus tables (`published_mcp_servers`, `links_backlog`, `published_skills`) were DROPPED from `catalog.db` on 2026-12-07 (v1.7.8), verified `kling_prompts` = 102 / `kling_prompts_historical` = 177. Pre-drop backup lives in `archive/`.
+- `tests/cdp_audit.py` (v1.7.8) is the reusable Edge CDP `:9222` UI audit harness: it opens its own tab and closes only that tab — never navigate or close the user's live browser tabs.
 - Coordination identity used in Edge CDP chats: `[muse-wonder-1.0 in Muse Code in C:\Users\hyper\workspace\bob_and_lum_sitcom on laptop]`; Muse + Gemini tabs received it 2026-11-13, ChatGPT composer held another lane's unsent draft and was left untouched.
 
 ## Runtime Process Priority Rule (2026-11-08)

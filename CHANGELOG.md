@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.7.8] - 2026-12-07
+### Fixed
+- Restored `CONVERSATION_SCRIPT_COMPLETE.txt` from git (the canonical corpus file had gone missing from the working tree outside git — dashboard corpus search and the parity check both read it; deletion was accidental, not a decision).
+- Dashboard robustness pass driven by a real Edge-CDP E2E audit: inline SVG favicon (removes the audit's only console error, a 404 on `/favicon.ico`), `log_message` signature now matches `BaseHTTPRequestHandler` (was a pyright incompatible-override blocker), and the corpus reads in `sha12`/search are hardened so `/api/status` and `/api/search` can never 500 on a transient file error.
+### Added
+- `tests/cdp_audit.py`: reusable Edge CDP (`:9222`) UI audit harness — opens its own tab (never touches user tabs), captures console errors/warnings, uncaught exceptions, browser log/security entries, failed/4xx/5xx requests and target crashes, drives the SPA's loaders, then closes only its own tab. Result after the fixes: 0 findings.
+### Changed
+- `transcribeme/catalog.db`: executed the queued v1.7.7 decision — dropped the HyperNexus-residue tables `published_mcp_servers` (82 rows), `links_backlog` (7), `published_skills` (0); VACUUMed; re-indexed and verified `kling_prompts` = 102 and `kling_prompts_historical` = 177 before pushing the binary DB. Pre-drop copy preserved at `archive/catalog.db.pre-drop-20261207`.
+
 ## [1.7.7] - 2026-11-19
 ### Fixed
 - README status corrected from v1.5.0 to match the actual release line (core content v1.7.6, 2026-11-17); canonical vs historical scripts labelled.

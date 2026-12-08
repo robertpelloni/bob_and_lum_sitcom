@@ -1,7 +1,9 @@
 # BOB & LUM — Production Review Hub
 
 Everything for the sitcom production, in one place. Repo: https://github.com/robertpelloni/bob_and_lum_sitcom/tree/main/production
-Last updated: Nov 22, 2026.
+Last updated: Dec 7, 2026 (repo maintenance pass — see `PRODUCTION.md` "Status check (Dec 7, 2026)").
+
+> **Dec 7 notice:** the Gemini access window (active until Dec 3, 2026) has passed. E1-11..E1-18 and all of S1E2 are gated on Robert's provider decision (renew Gemini or approve a labelled fallback generator). The downloads/assembly gate is unchanged: no clip file has reached the workspace yet.
 
 ## Start here
 - **Corrected script (Season 1):** `sitcom_final_s1.md` in the repo root — Bob/Lum character sheets corrected Nov 22, 2026 from their actual photos.

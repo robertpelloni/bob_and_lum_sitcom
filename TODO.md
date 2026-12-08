@@ -17,13 +17,14 @@
 
 ## Dashboard v1.5.0 follow-ups (2026-11-13) — DASHBOARD FROZEN 2026-11-19, no new dashboard work
 - [x] Index non-DB Kling files (done 2026-11-13 v1.6.0: 177 historical prompts in `kling_prompts_historical`, dashboard Canonical/Historical toggle).
-- [ ] Drop legacy `catalog.db` tables — DECIDED 2026-11-19: DROP `published_mcp_servers` (82 rows, verified), `links_backlog` (7 rows, verified), `published_skills` (0 rows) — HyperNexus residue, not queried by `dashboard.py` (it only reads `kling_prompts` / `kling_prompts_historical`). Execution: do this in a local checkout with sqlite, re-index, and verify kling_prompts = 102 and kling_prompts_historical = 177 before pushing the binary DB. Not done yet — the decision is made, the drop is queued.
+- [x] Drop legacy `catalog.db` tables — DONE 2026-12-07 (v1.7.8): dropped `published_mcp_servers` (82), `links_backlog` (7), `published_skills` (0), VACUUMed, re-indexed, verified `kling_prompts` = 102 and `kling_prompts_historical` = 177 before pushing the binary DB. Pre-drop backup: `archive/catalog.db.pre-drop-20261207`.
 - [x] Markdown-render screenplays in viewer (done v1.6.0: rendered/plain + Bob/Lum filter).
 - [x] Corpus search pagination + session-name context per hit (done v1.6.0/v1.7.0).
 - [ ] Tray: visually confirm icon on the desktop (process verified BelowNormal; icon pixels not sighted by agent). Live state done v1.7.0 (`Dashboard Status` menu + `--status`).
 - [x] Restore missing transcripts from Vibe backup (done v1.7.2: 108 new `transcribeme/*.txt`; 42 repo transcripts still have no audio anywhere found — see `J:\Vibe_archive\VIBE_BACKUP_REPORT.md` section B).
 - [ ] Corpus fold — DECIDED 2026-11-19: FROZEN. Canonical corpus stays at 247 sessions. Do not fold the 33 text-assignable restored files alone (it would create a half-labelled corpus) and diarization (pyannote etc.) is NOT approved. Preview in `CORPUS_FOLD_PREVIEW.md`; cue evidence in `SPEAKER_CUES.md` (33/108 text-assignable, 75 need listening/diarization). Unfreeze only for a single fold pass when all 108 have speaker assignments.
 - [x] Strengthen the 17 weak canonical Kling prompts (done v1.7.1: additive camera cues only, validate 102/102; owner can tweak wording in `sitcom_final_s*.md` and re-index). Historical 20 weak left untouched for fidelity.
+- [x] Full Edge-CDP E2E audit of the dashboard (done v1.7.8: all API endpoints + UI sweep via `tests/cdp_audit.py`, 0 findings after fixes). Dashboard freeze respected — only the audit's own findings were fixed (favicon 404, `log_message` override, unhardened corpus reads).
 
 ## Documentation & Version Governance
 - [x] Create core governance suite: `VERSION.md`, `ROADMAP.md`, `VISION.md`, `MEMORY.md`, `DEPLOY.md`, `IDEAS.md`, `CHANGELOG.md`.
