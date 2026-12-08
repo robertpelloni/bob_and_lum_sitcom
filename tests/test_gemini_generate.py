@@ -12,7 +12,8 @@ import unittest
 
 _GG_PATH = pathlib.Path(__file__).resolve().parent.parent / "production" / "gemini_generate.py"
 _spec = importlib.util.spec_from_file_location("gemini_generate", _GG_PATH)
-assert _spec is not None and _spec.loader is not None  # narrow before use
+if _spec is None or _spec.loader is None:  # explicit guard: no narrowing dependency
+    raise ImportError(f"cannot load module from {_GG_PATH}")
 gg = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gg)
 
