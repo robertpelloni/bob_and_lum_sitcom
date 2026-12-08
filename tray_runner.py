@@ -133,8 +133,15 @@ def setup_tray(port):
         icon.title = f"Bob & Lum Sitcom - dashboard {state}"
         try: icon.notify(f"Dashboard is {state}", "Bob & Lum Sitcom")
         except Exception: print(f"Dashboard status: {state}")
+    def open_dashboard(icon_, _):
+        # webbrowser.open can throw (no browser registered / shell busy); a
+        # menu handler that raises leaves the user clicking into silence.
+        try:
+            webbrowser.open(f"http://127.0.0.1:{port}")
+        except Exception as e:
+            print(f"could not open browser: {e} — visit http://127.0.0.1:{port} manually")
     menu = (
-        item("Open Sitcom Dashboard", lambda i, _: webbrowser.open(f"http://127.0.0.1:{port}"), default=True),
+        item("Open Sitcom Dashboard", open_dashboard, default=True),
         item("Dashboard Status (check)", on_status),
         item("Start Dashboard Server", lambda i, _: start_server(port)),
         item("Stop Dashboard Server", lambda i, _: stop_server()),
