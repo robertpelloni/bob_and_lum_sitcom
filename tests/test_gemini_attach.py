@@ -33,13 +33,15 @@ class FakePG:
     scripted DOM.querySelectorAll node lists in call order.
     """
 
-    def __init__(self, menu_results=("menu opened",), find_results=(), input_nodes=()):
+    def __init__(self, menu_results=("menu opened",), find_results=(), input_nodes=(),
+                 composer_lens=()):
         self.menu_results = list(menu_results)
         self.find_results = list(find_results)   # each: None or label str
         self.input_nodes = list(input_nodes)     # each: list of node ids
         self.find_calls = []                     # embedded seen-labels per call
         self.mouse_events = []
         self.key_events = []
+        self.composer_lens = list(composer_lens)  # scripted composer lengths (send verification)
 
     async def js(self, expr, await_promise=False):
         if "const seen" in expr:
@@ -50,6 +52,9 @@ class FakePG:
                 {"x": 10.0, "y": 20.0, "label": hit})
         if "data-pre" in expr:
             return self.menu_results.pop(0) if self.menu_results else "menu opened"
+        if "composer_len" in expr:
+            n = self.composer_lens.pop(0) if self.composer_lens else 0
+            return json.dumps({"composer_len": n})
         raise AssertionError(f"unexpected js expression: {expr[:80]}")
 
     async def cmd(self, method, params=None):
@@ -123,6 +128,35 @@ class AttachLadderTests(unittest.TestCase):
         with self.assertRaises(RuntimeError) as ctx:
             run_ladder(pg)
         self.assertIn("no tools button", str(ctx.exception))
+
+
+class SendVerificationTests(unittest.TestCase):
+    """verify_send_took: the composer must drain after a real send.
+
+    Regression pin for the 2026-12-08 E1-11 pilot: the send click hit a
+    disabled button on the signed-out session, the prompt stayed in the
+    composer, and the harness polled 420s for a video that could not exist.
+    """
+
+    def run_verify(self, pg):
+        return asyncio.run(gg.verify_send_took(pg, sleep=_no_sleep))
+
+    def test_composer_drains_first_check(self):
+        pg = FakePG(composer_lens=[0])
+        self.assertTrue(self.run_verify(pg))
+
+    def test_composer_drains_after_retry(self):
+        pg = FakePG(composer_lens=[42, 42, 0])
+        self.assertTrue(self.run_verify(pg))
+
+    def test_composer_never_drains_means_send_was_a_noop(self):
+        pg = FakePG(composer_lens=[42] * 6)
+        self.assertFalse(self.run_verify(pg))
+
+    def test_missing_composer_node_counts_as_sent(self):
+        # the composer can unmount after submit — absence is accepted
+        pg = FakePG(composer_lens=[-1])
+        self.assertTrue(self.run_verify(pg))
 
 
 if __name__ == "__main__":

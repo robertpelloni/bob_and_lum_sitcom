@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.16] - 2026-12-08
+### Fixed — the E1-11 pilot's real root cause: a silent no-op send
+- Post-timeout DOM forensics on the live tab found the prompt still sitting in the composer (`RICH-TEXTAREA .ql-editor`) with zero sent-message bubbles and zero videos: the send click hit a disabled button on the signed-out session and **silently did nothing** — the harness had logged "sent" and polled 420s for a video that could not exist.
+- `gemini_generate.verify_send_took()`: after the send click, the composer must visibly drain (text drops to empty, or the composer node unmounts) within ~18s, else the run fails fast with "send did not take — composer still holds the prompt (signed out?)" plus the page tail. `no send button` also raises immediately instead of polling blindly.
+### Added
+- `SendVerificationTests` (4 tests): drains first check, drains after retry, never-drains = no-op detected, missing composer node counts as sent. FakePG gained a scripted `composer_lens` sequence.
+### Verified
+- Suite 84/84 (80 prior + 4 new) under both unittest and pytest.
+
 ## [1.8.15] - 2026-12-08
 ### Live validation — CDP :9222 came up and the hardened harness passed its first real run
 - **Edge CDP :9222 is UP** (Edg/158.0.4370.61): the P0 blocker cleared mid-session. Target discovery done (5 targets; Muse.ai tab present but LOGGED OUT, Gemini composer materializes with a "Sign in" chrome).

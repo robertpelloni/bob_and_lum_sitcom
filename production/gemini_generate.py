@@ -265,6 +265,28 @@ async def page_diag(pg, tail=500):
     return (txt or "").replace("\n", " | ")[:400]
 
 
+async def verify_send_took(pg, sleep=asyncio.sleep, tries=6, wait=3):
+    """Prove the send button actually submitted — the composer must drain.
+
+    Why: the 2026-12-08 E1-11 pilot logged "send: sent" and then polled 420s
+    for a video that would never come — the click hit a disabled button on the
+    signed-out session and the prompt stayed sitting in the composer. A silent
+    no-op. This turns it into a loud, accurate failure in seconds: after the
+    click the composer text must drop to empty (or the composer node must
+    disappear entirely). Returns True when the send visibly took.
+    """
+    for _ in range(tries):
+        await sleep(wait)
+        st = await pg.js("""(() => {
+          const c = document.querySelector('[contenteditable=true]');
+          return JSON.stringify({composer_len: c ? (c.innerText || '').trim().length : -1});
+        })()""")
+        d = json.loads(st or "{}")
+        if d.get("composer_len") in (0, -1):  # drained, or composer gone
+            return True
+    return False
+
+
 async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
     clip = load_clip(clip_id, episode)
     prompt = clip["prompt"]
@@ -348,6 +370,17 @@ async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
               btns[btns.length-1].click(); return 'sent';
             })()""")
             print("  send:", sent)
+            if sent != "sent":
+                raise RuntimeError(
+                    f"no send button — prompt NOT submitted; page tail: {await page_diag(pg)}")
+            # Fail fast when the click was a no-op (a disabled button on a
+            # signed-out session leaves the prompt in the composer) — don't
+            # burn GEN_TIMEOUT_S polling for a video that cannot exist.
+            if not await verify_send_took(pg):
+                raise RuntimeError(
+                    "send did not take — composer still holds the prompt (signed out?); "
+                    f"page tail: {await page_diag(pg)}")
+            print("  send verified: composer drained")
 
             # 4) Wait for generation: video element w/ src = done.
             t0 = time.time()

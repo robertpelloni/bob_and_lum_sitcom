@@ -91,6 +91,11 @@ Built `production/gemini_generate.py` (Edge CDP automation of the Nov 22 recipe:
 - **Real benchmark**: corpus WER **0.000** (0/184 tokens, base.en, 9 dialogue clips; E1-01 is a visual shot with no dialogue). The retracted numbers are replaced by these; base.en is sufficient.
 - Next when sign-ins are done: `python production/gen_queue.py --run` (drives E1-11..E1-18 through run_episode), then S1E2, then assembly + the Muse.ai audit dispatch.
 
+## v1.8.16 addendum (2026-12-08) — the pilot's root cause: silent no-op send
+- DOM forensics on the live Gemini tab proved the E1-11 prompt was never submitted: the text sat in the composer (`RICH-TEXTAREA .ql-editor`), no message bubbles, no videos. The signed-out session makes the send button a no-op — the harness logged "sent" and polled 420s anyway. Lesson worth repeating: **a click returning a selector match is not proof of state change**; verify the DOM consequence (composer drained) before entering a long poll.
+- Fix: `verify_send_took()` fail-fast + `no send button` raises immediately + `page_diag` on every failure path. SendVerificationTests pin all 4 outcomes. Suite 84/84.
+- Successor: when Gemini is signed in, the same pilot (`gemini_generate.py --clip E1-11`) should print "send verified: composer drained" within ~18s of the send — if it still fails after that, THEN the cause is post-submit generation (Veo/provider) and the page tail in the error will say so.
+
 ## v1.8.13 addendum (2026-12-08) — the STT backend ladder is pinned
 - `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides how the gate hears clips — a silent selection misfire = clips judged on wrong evidence. Pinned: faster-whisper preferred (lazy model, reused), whisper-CLI fallback (scratch files cleaned up), whisper.cpp fallback (never invokes a stray `main` binary), empty-on-failure safe-fail, (None, None) when nothing exists. Plus `load_dialogue` filtering (title cards, empty dialogue, clip filter, dropped trailing columns, missing shotlist = hard stop) and `main()`'s gate exit codes (2/0/1) that `run_episode`'s GATE stage keys off.
 - Suite 68/68. MEMORY.md gained the era's testing conventions (runpy `fn.__globals__` patching, extract-and-test-in-same-turn, fail-safe gate polarity).
