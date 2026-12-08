@@ -253,6 +253,18 @@ async def materialize_upload_inputs(pg, sleep=asyncio.sleep):
     return node_ids
 
 
+async def page_diag(pg, tail=500):
+    """Last slice of the page's visible text, flattened for one-line errors.
+
+    Why: the 2026-12-08 E1-11 pilot died at the generation timeout with an
+    opaque message while the actual cause (sign-in wall / provider gating /
+    slow render) sat on the page unread. Every failure path now carries the
+    page state it died on — diagnose at the failure site, not on the next run.
+    """
+    txt = await pg.js(f"(document.body && document.body.innerText || '').slice(-{tail})")
+    return (txt or "").replace("\n", " | ")[:400]
+
+
 async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
     clip = load_clip(clip_id, episode)
     prompt = clip["prompt"]
@@ -352,9 +364,11 @@ async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
                     print(f"  generated in {int(time.time()-t0)}s")
                     break
                 if st.get("failed"):
-                    raise RuntimeError("generation failed (UI error text present)")
+                    raise RuntimeError(
+                        f"generation failed (UI error text present); page tail: {await page_diag(pg)}")
             else:
-                raise RuntimeError(f"generation timed out after {GEN_TIMEOUT_S}s")
+                raise RuntimeError(
+                    f"generation timed out after {GEN_TIMEOUT_S}s; page tail: {await page_diag(pg)}")
 
             # 5) Download via its button; the tab must stay alive while the
             #    transfer starts (closing it early silently cancels the fetch).

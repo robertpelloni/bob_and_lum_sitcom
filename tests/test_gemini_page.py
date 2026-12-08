@@ -133,5 +133,30 @@ class PageWrapperTests(unittest.TestCase):
         self.assertEqual(self.run_coro(scenario()), {})
 
 
+class PageDiagTests(unittest.TestCase):
+    """page_diag flattens page state into one error line (failure forensics)."""
+
+    def test_flattens_newlines_and_truncates(self):
+        async def scenario():
+            class StubPG:
+                async def js(self, expr, await_promise=False):
+                    return "line one\nline two\n" + "x" * 600
+            return await gg.page_diag(StubPG(), tail=500)
+
+        out = asyncio.run(scenario())
+        self.assertNotIn("\n", out)
+        self.assertIn("line one | line two", out)
+        self.assertLessEqual(len(out), 400)
+
+    def test_survives_empty_page(self):
+        async def scenario():
+            class StubPG:
+                async def js(self, expr, await_promise=False):
+                    return None
+            return await gg.page_diag(StubPG())
+
+        self.assertEqual(asyncio.run(scenario()), "")
+
+
 if __name__ == "__main__":
     unittest.main()

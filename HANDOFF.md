@@ -85,6 +85,12 @@ Built `production/gemini_generate.py` (Edge CDP automation of the Nov 22 recipe:
 - Both tools now exist for real: `production/gen_queue.py` (inventory + `--run` delegating to run_episode) and `production/bench_whisper.py` (WER vs shotlist ground truth, corpus-pooled, run under `py -3.12`). Run the bench and record ACTUAL numbers in place of the unverified ones.
 - gen_queue's own first test run caught a real bug in itself (csv.reader over a raw string — header parsed per-character). Suite 78/78.
 
+## v1.8.15 addendum (2026-12-08) — CDP IS UP; the harness passed its first live run
+- **:9222 is live** (Edg/158.0.4370.61). Phase 1 target discovery recorded in `production/QA_AUDIT.md`. Two sign-in walls remain: **Muse.ai tab is logged out** (Phase 4 dispatch needs the owner to sign in first — do NOT send to a landing page) and **Gemini shows "Sign in" chrome** (composer exists; session not authenticated).
+- **E1-11 pilot result**: attach ladder worked on attempt 0 (4 refs attached), menu -> "Create video" -> sent — then generation timed out at 420s. The pre-submit pipeline is LIVE-VALIDATED; only post-submit generation is unproven (Veo window closed Dec 3 is the working hypothesis). Timeout errors now carry the page text tail (`page_diag`) so the next attempt self-diagnoses.
+- **Real benchmark**: corpus WER **0.000** (0/184 tokens, base.en, 9 dialogue clips; E1-01 is a visual shot with no dialogue). The retracted numbers are replaced by these; base.en is sufficient.
+- Next when sign-ins are done: `python production/gen_queue.py --run` (drives E1-11..E1-18 through run_episode), then S1E2, then assembly + the Muse.ai audit dispatch.
+
 ## v1.8.13 addendum (2026-12-08) — the STT backend ladder is pinned
 - `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides how the gate hears clips — a silent selection misfire = clips judged on wrong evidence. Pinned: faster-whisper preferred (lazy model, reused), whisper-CLI fallback (scratch files cleaned up), whisper.cpp fallback (never invokes a stray `main` binary), empty-on-failure safe-fail, (None, None) when nothing exists. Plus `load_dialogue` filtering (title cards, empty dialogue, clip filter, dropped trailing columns, missing shotlist = hard stop) and `main()`'s gate exit codes (2/0/1) that `run_episode`'s GATE stage keys off.
 - Suite 68/68. MEMORY.md gained the era's testing conventions (runpy `fn.__globals__` patching, extract-and-test-in-same-turn, fail-safe gate polarity).

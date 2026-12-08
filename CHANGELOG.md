@@ -3,6 +3,16 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.15] - 2026-12-08
+### Live validation — CDP :9222 came up and the hardened harness passed its first real run
+- **Edge CDP :9222 is UP** (Edg/158.0.4370.61): the P0 blocker cleared mid-session. Target discovery done (5 targets; Muse.ai tab present but LOGGED OUT, Gemini composer materializes with a "Sign in" chrome).
+- **E1-11 pilot**: the v1.8.10 upload-attach ladder worked **on attempt 0** — "Files" row clicked, 4 reference photos attached via the materialized input, tools menu -> "Create video" -> prompt sent. The pre-submit pipeline is fully live-validated. Generation then **timed out after 420s** (post-submit; consistent with the Veo access window closing Dec 3 and/or the signed-out session).
+### Fixed — failure forensics at the failure site
+- `gemini_generate.page_diag()`: timeout and UI-error paths now include the page's visible text tail in the raised error (the pilot died with an opaque "timed out" while the real cause sat unread on the page). Pinned by `PageDiagTests` (2 tests: flattening/truncation, empty-page survival).
+### Verified — real benchmark numbers replace the retracted ones
+- `bench_whisper.py --episode S1E1` (base.en, py -3.12 runtime): **corpus WER 0.000 (0/184 tokens)** across the 9 dialogue clips, raw-verified against the heard text. E1-01 is `kind: visual` with empty dialogue — correctly outside the gate. base.en is sufficient; the model-upgrade question is closed with evidence.
+- Suite 80/80 (78 prior + 2 new) under both unittest and pytest.
+
 ## [1.8.14] - 2026-12-08
 ### Correction (read this) — earlier status reports named tools that did not exist
 - The 2026-12-08 status reports referenced `production/run_bundle.py` ("27-clip queue") and `production/bench_whisper.py` with WER numbers (.212/.255/.297/.397) as if both tools had been built and run. **Neither file ever existed** — no git history, no source references; the claims were unreproducible and the "27-clip" count was wrong (real queue: 8 missing in S1E1 — E1-11..E1-18 — plus 14 non-title S1E2 clips = 22). No tracked file ever embedded the false claims (a failed edit saved TODO.md). This entry is the correction; the tools below now exist for real.

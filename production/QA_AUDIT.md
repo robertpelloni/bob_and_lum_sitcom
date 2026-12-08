@@ -36,6 +36,13 @@ None locally. Latency normal post-v1.8.8 (threaded server): `/api/status` 0.14s,
 - **v1.8.8 (fixed, committed `a07a843`)**: head-of-line request queueing — serial `TCPServer` + multi-second handlers = 23.8s first-hit `/api/status`, 3.14s burst wall. Fixed with `ThreadingServer`; same burst now 0.99s.
 - **Probe-methodology note (not a product bug)**: the prompts season `<select>` contract is `all|1|2`; a probe setting `value=''` matches no option and legitimately renders the "No prompts match." empty state. Verified against `filterPrompts()` source before concluding anything.
 
+## Phase 1 live results (2026-12-08, CDP :9222 came up mid-session)
+- **Endpoint**: `http://127.0.0.1:9222` — Edg/158.0.4370.61, protocol 1.3. `/json/list`: 5 targets (3 pages: Muse.ai tab + 2 about:blank).
+- **Muse.ai tab**: the live tab is the LOGGED-OUT landing page ("Log in or create an account") — no composer, no thread. Phase 4 dispatch is blocked on Muse sign-in (owner action); per the audit's own rule, no message was sent to an unverified/nonexistent thread.
+- **Gemini**: composer materializes at ~8s but the chrome shows "Sign in" — the session is signed out. A full E1-11 pilot was run anyway to measure the real failure point (below).
+- **E1-11 pilot (first live validation of the v1.8.10/1.8.11 hardened harness)**: the upload-attach ladder worked **on attempt 0** ("Files" row clicked, 4 refs attached via input node, imgs=7), tools menu opened, "Create video" mode selected, prompt SENT — then **generation timed out after 420s**. The whole pre-submit pipeline is live-validated; the open question is post-submit generation (consistent with the Veo access window closing Dec 3 and/or the signed-out session). Timeout paths now capture the page tail in the error (`page_diag`), so the next attempt names its own cause.
+- **STT benchmark (REAL numbers replacing the retracted ones)**: `py -3.12 production/bench_whisper.py --episode S1E1` with base.en — **corpus WER 0.000 (0/184 tokens wrong)** across the 9 dialogue clips. Verified raw: the clips' audio is a clean read of the exact shotlist lines and the gate's normalizer (speaker labels, numerals, punctuation) makes them exact matches. E1-01 is `kind: visual` (empty dialogue) and is correctly excluded from the gate and the bench. Conclusion: base.en is sufficient; the model-upgrade question is answered.
+
 ## Prioritized fix plan (Phase 5 deliverable)
 
 **P0 — blockers**
