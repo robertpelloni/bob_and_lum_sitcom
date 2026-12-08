@@ -33,3 +33,7 @@
 
 ## Diagnostics triage (2026-12-07, v1.7.9)
 - pi-lens reported 27 ast-grep hits across `transcribeme/*.py` (21 path-traversal, 3 command-injection, 3 SQL-injection). Verified against source: **no real sinks exist** — zero `shell=True`/`os.system`/`os.popen`/`eval`/`exec` in the whole repo, the flagged "command injection" lines are `print(f-strings)`, and the only f-string SQL is `dashboard.py`'s `count(*)` over table names read from `sqlite_master` (not user input). The path-traversal hits are `open()` on CLI-supplied paths in local developer pipeline scripts (trusted local input, no network surface). Accepted as heuristic false positives on a frozen pipeline; revisit only if these scripts ever take untrusted input.
+
+## Production generation queue (2026-12-07 night)
+- [x] Build + prove `production/gemini_generate.py` (attach refs / tool select / send / download / auto-file all verified working).
+- [ ] Generate E1-11..E1-18 (8 clips) — BLOCKED: Edge Google session signed out mid-run. After Robert re-signs in: `python production/gemini_generate.py --batch 11-18`, then rebuild `assembled/` with the full 18 and run the boundary QC.
