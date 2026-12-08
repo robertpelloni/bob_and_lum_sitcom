@@ -42,3 +42,10 @@
 - Manual PowerShell launch: `Start-Process python -ArgumentList 'dashboard.py --port 8080'` then `(Get-Process -Name python | Sort-Object StartTime -Descending | Select-Object -First 1).PriorityClass = 'BelowNormal'`.
 - Never raise agent runtime (node/codex) above Normal; only lower project workers.
 
+## Testing & Verification Conventions (2026-12-08, v1.8.x era)
+- **runpy + `fn.__globals__` patching**: tests load `production/*.py` via `runpy.run_path` into a SimpleNamespace (zero importlib typing surface), then patch the functions' REAL globals — `run_path` returns a globals copy, so patching the namespace alone silently does nothing. Fakes go in as `importlib`/`shutil`/`subprocess`/`REPO_ROOT` style objects.
+- **Extract-and-test-in-the-same-turn**: inline blocks that orchestrate I/O (the Gemini upload ladder, the STT backend ladder) get extracted and contract-tested immediately against fake boundaries (fake CDP page, fake whisper backends). This pattern caught real bugs on first test run three times in one session (missing `return`, dead dispatch, hang-on-disconnect).
+- **Tests boot the production server class** (`ThreadingServer`), never a simplified stand-in — the queueing regression class taught this.
+- **The dialogue gate is fail-safe by design**: any STT failure returns empty text -> score 0 -> clip FAILS, never silently passes. Keep that polarity when adding backends.
+- **Route-coverage drift contract** (`production/qa_routes.py`): the sweep parses dashboard.py's dispatch source and fails on UNCOVERED/STALE routes — extend the probe list whenever a route is added.
+- **Episode naming**: episode DIRECTORIES are `S1E1`/`S1E2`, clip IDs keep the `E1-`/`E2-` prefix; `DEFAULT_EPISODE = "S1E1"`. `run_episode.py --episode` defaults to S1E1.
