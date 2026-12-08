@@ -3,6 +3,13 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.13] - 2026-12-08
+### Added — the dialogue gate's backend ladder is now contract-tested
+- `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides HOW the gate hears every clip — a silent selection misfire means clips pass/fail on wrong evidence, the worst failure mode for a dialogue gate. Pinned with fakes injected through the functions' real `__globals__` (the runpy convention established in v1.8.6): faster-whisper preferred with a LAZY model (not loaded at probe time, reused across clips), whisper-CLI fallback with transcript scratch-file cleanup, whisper.cpp fallback that invokes `whisper-cli` and never a stray `main` binary, failure returns empty (score 0, safe fail) with no leftovers, and the no-backend (None, None) pair.
+- Also pinned: `load_dialogue`'s shotlist filtering (title-card skip, empty-dialogue skip, per-clip filter, dropped trailing columns, missing shotlist = hard stop) and `main()`'s gate exit codes that `run_episode` keys off — 2 = no STT backend, 0 = nothing to verify / all pass, 1 = any clip below threshold.
+### Verified
+- Suite 68/68 (57 prior + 11 new) under both unittest and pytest. The gate prints its PASS/FAIL lines in tests as designed (CLI stdout, not a logging side effect).
+
 ## [1.8.12] - 2026-12-08
 ### Added — exhaustive route-manifest sweeper (the local half of the dual-agent audit, automated)
 - `production/qa_routes.py`: builds the dashboard's route manifest from dashboard.py's own dispatch source at run time and probes every route — the audit's "do not sample pages" rule made mechanical. **Drift contract**: a route added to dashboard.py without a probe FAILS the sweep (exit 2, "UNCOVERED"); a probe whose route vanished reports STALE. Coverage cannot silently rot. Prints the Phase 5 PASS/WARN/FAIL coverage-matrix format so the Edge CDP and Muse.ai halves can add their columns alongside.
