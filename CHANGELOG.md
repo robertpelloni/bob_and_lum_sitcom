@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.0] - 2026-12-07 — THE DOWNLOADS GATE IS OPEN
+### Added
+- **All 10 rendered S1E1 clips recovered into the workspace** (`production/S1E1/clips/E1-01.mp4` … `E1-10.mp4`): each was downloaded from its Gemini chat via Edge CDP and moved in from Downloads under Robert's authorization. Every file verified: 10.03s / 1280x720, frames checked against the shot list and corrected character references.
+- **First assembled footage: `production/S1E1/assembled/S1E1_partial_E1-00-E1-10.mp4`** — title card + E1-01..E1-10 in shot-list order, exactly 104.27s, full-decode clean, boundary frames verified. Assembly recipe from PRODUCTION.md executed with the ffmpeg essentials build (`C:\Program Files\ffmpeg\...`; the PATH ffmpeg is stripped — no libx264/drawtext).
+- Gemini "Create video" tool verified present and enabled in Robert's signed-in session (read-only UI check) — generation capability survived the Dec 3 plan expiry. E1-11..E1-18 remain to be generated, then final assembly.
+### Notes
+- Downloads sweep of the whole machine: the only project clip that ever reached this PC's Downloads was the one from `~/workspace/imagine_media/`; the rest lived solely in Gemini chats until this recovery. Unrelated items found in Downloads (a Motown Soup ad, United Beats brand assets in `Telegram Desktop/`, one personal video) were identified and deliberately left untouched.
+
 ## [1.7.9] - 2026-12-07
 ### Fixed
 - **Tray icon vanished on hover (Robert's report).** Root cause analysis showed a healthy tray icon survives hover (verified by automated hover reproduction), so the symptom was a *ghost icon* — the tray process had died and Windows only culls ghost icons when you hover them. Two real defects behind that, both fixed:

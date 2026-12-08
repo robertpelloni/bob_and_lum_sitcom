@@ -30,3 +30,6 @@
 - [x] Create core governance suite: `VERSION.md`, `ROADMAP.md`, `VISION.md`, `MEMORY.md`, `DEPLOY.md`, `IDEAS.md`, `CHANGELOG.md`.
 - [x] Configure `.gitignore` to prevent Python compilation cache leakage (`__pycache__/`, `*.pyc`).
 - [x] Document all script utilities and dashboard runner in `DEPLOY.md`.
+
+## Diagnostics triage (2026-12-07, v1.7.9)
+- pi-lens reported 27 ast-grep hits across `transcribeme/*.py` (21 path-traversal, 3 command-injection, 3 SQL-injection). Verified against source: **no real sinks exist** — zero `shell=True`/`os.system`/`os.popen`/`eval`/`exec` in the whole repo, the flagged "command injection" lines are `print(f-strings)`, and the only f-string SQL is `dashboard.py`'s `count(*)` over table names read from `sqlite_master` (not user input). The path-traversal hits are `open()` on CLI-supplied paths in local developer pipeline scripts (trusted local input, no network surface). Accepted as heuristic false positives on a frozen pipeline; revisit only if these scripts ever take untrusted input.
