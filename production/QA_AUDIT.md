@@ -1,0 +1,41 @@
+# QA Audit — Bob & Lum Sitcom (2026-12-08)
+
+Dual-agent E2E audit deliverable (Phase 5). Two probe surfaces: **Local HTTP + agent-browser (Chromium)** — completed this pass; **Edge CDP :9222 + Muse.ai** — BLOCKED (see below). Target surface for this project = the unified dashboard (`http://127.0.0.1:8765`) and the production pipeline CLIs.
+
+## Coverage matrix
+
+| Route / tool / function | Local HTTP | agent-browser UI | Edge CDP :9222 | Muse.ai internal |
+|---|---|---|---|---|
+| `/` dashboard shell | PASS (200, 23KB) | PASS (all 8 nav sections render) | BLOCKED | BLOCKED |
+| `/api/status` | PASS (0.14s warm) | PASS (metrics paint) | BLOCKED | BLOCKED |
+| `/api/files` | PASS (22 rows) | PASS (22 file rows) | BLOCKED | BLOCKED |
+| `/api/log` | PASS | PASS (System section) | BLOCKED | BLOCKED |
+| `/api/prompts` canonical (102) | PASS (55KB) | PASS (102 cards) | BLOCKED | BLOCKED |
+| `/api/prompts?source=historical` (177) | PASS (135KB) | PASS (source toggle) | BLOCKED | BLOCKED |
+| `/api/screenplay` S1 / S2 | PASS (59KB / 54KB) | PASS (doc viewer) | BLOCKED | BLOCKED |
+| `/api/doc` allowlist (21 docs) | PASS (all 200) | PASS (ROADMAP load verified) | BLOCKED | BLOCKED |
+| `/api/doc` traversal attempts | PASS (404 x4: `../../`, URL-encoded, `/etc/passwd`, non-allowlisted file) | n/a | BLOCKED | BLOCKED |
+| `/api/search` normal + pagination | PASS ("lum" 18,653 hits / "bob" 26,830) | PASS (1-50 -> 51-100 via pageSearch) | BLOCKED | BLOCKED |
+| `/api/search` edge states | PASS (empty q, negative offset, huge offset, `<script>` query — all 200, sane payloads) | PASS | BLOCKED | BLOCKED |
+| unknown route / unknown doc | PASS (404 both) | — | BLOCKED | BLOCKED |
+| POST `/api/check` | PASS (200, 9.2s, exit 0) | — | BLOCKED | BLOCKED |
+| POST `/api/stats` | PASS (200, 4.4s) | — | BLOCKED | BLOCKED |
+| POST `/api/validate-prompts` | PASS (200, 1.2s) | — | BLOCKED | BLOCKED |
+| POST `/api/canon-lint` | PASS (200, 0.7s) | PASS (button -> action-log "Canon lint - OK (exit 0)") | BLOCKED | BLOCKED |
+| Prompts keyword filter | — | PASS ("pirate ship" -> 1 card; impossible term -> "No prompts match.") | BLOCKED | BLOCKED |
+| Prompts season filter | — | PASS (Season 1 -> 51 cards; `all` -> 102) | BLOCKED | BLOCKED |
+| Browser console / page errors | — | **PASS: zero console errors, zero uncaught exceptions** across the entire sweep | BLOCKED | BLOCKED |
+
+## Console & runtime errors
+None. The agent-browser sweep (page load, doc load, filters, search + pagination, pipeline action) produced zero `console` entries and zero `errors` entries.
+
+## Network / API failures
+None locally. Latency normal post-v1.8.8 (threaded server): `/api/status` 0.14s, search ~1s on the 6MB corpus, POST actions 0.7-9.2s (subprocess-bound, as designed).
+
+## Functional defects found
+- **v1.8.8 (fixed, committed `a07a843`)**: head-of-line request queueing — serial `TCPServer` + multi-second handlers = 23.8s first-hit `/api/status`, 3.14s burst wall. Fixed with `ThreadingServer`; same burst now 0.99s.
+- **Probe-methodology note (not a product bug)**: the prompts season `<select>` contract is `all|1|2`; a probe setting `value=''` matches no option and legitimately renders the "No prompts match." empty state. Verified against `filterPrompts()` source before concluding anything.
+
+## Blocked halves (need one human action)
+- **Edge CDP :9222**: the target Edge runs `--remote-debugging-port=9222 --restore-last-session` WITHOUT the explicit `--user-data-dir` Chrome 136+ requires — flag present, nothing listening. One double-click of `start_edge_cdp.vbs` fixes it (~10s, tabs restore). Until then: Phase 1 attach, Phase 2 browser sweep via Edge, Phase 3 cloud-interface checks in the signed-in Gemini session, and Phase 4 Muse.ai coordination cannot run.
+- **Muse.ai dispatch** (Phase 4) and the multi-model consensus request both ride on :9222 as well.

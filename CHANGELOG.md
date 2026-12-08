@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
 ## [1.8.9] - 2026-12-08
+### Audit
+- `production/QA_AUDIT.md`: Phase 5 deliverable of the dual-agent E2E audit. Local halves (HTTP API sweep + agent-browser interactive UI sweep of the dashboard) are complete — every route, filter, pagination path, and the pipeline action buttons exercised; **zero console errors, zero uncaught exceptions**. Edge CDP :9222 + Muse.ai halves remain blocked on the one-click launcher fix (documented in the report).
+
 ### Docs — the production pipeline finally has a manual
 - `DEPLOY.md`: new "Production Pipeline (episodes: generate -> QC -> gate -> assemble)" section — `run_episode.py` one-command flow, all five stages with their exit-code contract, the shotlist-as-source-of-truth rule, and the Edge CDP :9222 troubleshooting entry (Chrome 136+ default-profile restriction + `start_edge_cdp.vbs` recovery). The pipeline was the repo's biggest feature area and appeared nowhere in the user manual.
 - `ROADMAP.md` Phase 4: corrected a factually stale line — the "downloads gate" closed in v1.8.0 (clips recovered, partial assembly built); the current blocker is generation access (Edge CDP + Gemini sign-in), not clip transport.
