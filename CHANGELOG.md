@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.10] - 2026-12-08
+### Added — the upload attach ladder is now contract-tested
+- `production/gemini_generate.py`: the UI-drift ladder extracted verbatim into `materialize_upload_inputs(pg, sleep=...)` — the 3-attempt orchestration (menu row -> submenu row -> Escape-and-retry, with seen-label exclusion so the sidebar's "Files" link can never be re-clicked) was inline and only debuggable LIVE against Edge CDP, the most expensive way to debug control flow. `tests/test_gemini_attach.py` (6 tests, fake CDP page) now pins every path: first-attempt attach, submenu second-attempt, inputs-without-click short circuit, the give-up error naming what was tried, the seen-label reset on the Escape retry, and menu-open failure. Only the embedded JS selectors remain live-validated-only.
+### Fixed — found by running those tests on their first execution
+- **The extraction itself introduced a real bug**: the moved ladder fell off the end returning `None`, so `generate_clip`'s `for nid in node_ids` would have TypeError'd on the first live run. The 4 failing contract tests caught it before it ever touched Gemini. Pinned now.
+- `json.loads` on the CDP eval result is wrapped (a truncated response skips the attempt instead of crashing with a decoder trace); `querySelectorAll` results normalize with `.get("nodeIds") or []` so no consumer ever iterates `None`.
+### Verified
+- Suite 44/44 (38 prior + 6 new) under both unittest and pytest.
+
 ## [1.8.9] - 2026-12-08
 ### Audit
 - `production/QA_AUDIT.md`: Phase 5 deliverable of the dual-agent E2E audit. Local halves (HTTP API sweep + agent-browser interactive UI sweep of the dashboard) are complete — every route, filter, pagination path, and the pipeline action buttons exercised; **zero console errors, zero uncaught exceptions**. Edge CDP :9222 + Muse.ai halves remain blocked on the one-click launcher fix (documented in the report).

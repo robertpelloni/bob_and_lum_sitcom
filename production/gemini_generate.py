@@ -154,6 +154,97 @@ class Page:
         return res.get("value")
 
 
+async def materialize_upload_inputs(pg, sleep=asyncio.sleep):
+    """Open the upload surface and return the hidden input[type=file] node ids.
+
+    Why this is a standalone function (2026-12-08): the UI-drift ladder is the
+    harness's most fragile logic — which attempt clicks what, when the
+    seen-label list resets, when to give up. That control flow is pure
+    orchestration and is now contract-tested against a fake CDP page
+    (tests/test_gemini_attach.py); only the embedded JS selectors still need
+    live validation against Edge. `sleep` is injectable so tests don't wait out
+    the real UI timing (the live ladder genuinely waits 2-6s per step).
+    Returns the node ids; raises RuntimeError when the surface never
+    materializes inputs (the message names what was tried).
+    """
+    # UI DRIFT DEFENSE (2026-12-08): the upload row's LABEL keeps
+    # changing ("Upload files" -> "Files" -> "More uploads"), and a plain
+    # text search collides with the sidebar's own "Files" link — clicking
+    # that navigates away and kills the chat. Container-scoping also
+    # proved fragile (menu rows and the anchor row are not always in the
+    # same wrapper). The robust handle is a VISIBILITY DELTA: mark every
+    # element visible BEFORE the menu opens, then only ever click
+    # elements that appeared AFTER. Sidebar = old = untouchable.
+    async def mark_and_open_menu():
+        return await pg.js("""(()=>{
+          const btn = [...document.querySelectorAll('button,[role=button]')].find(b => /upload & tools/i.test((b.getAttribute('aria-label')||'')+(b.textContent||'')));
+          if (!btn) return 'no tools button';
+          for (const e of document.querySelectorAll('[data-pre]')) e.removeAttribute('data-pre');
+          for (const e of document.querySelectorAll('*')) if (e.offsetParent) e.setAttribute('data-pre','1');
+          btn.click(); return 'menu opened';
+        })()""")
+
+    async def find_fresh_upload_row(seen_labels):
+        return await pg.js("""(()=>{
+          const own = e => [...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(' ').trim();
+          const seen = %s;
+          const fresh = [...document.querySelectorAll('*')].filter(e => e.offsetParent && !e.hasAttribute('data-pre'));
+          const pats = [/upload/i, /^files?$/i, /^more uploads?$/i];
+          const hits = fresh.filter(e => { const t = own(e); return t && !seen.includes(t) && pats.some(p => p.test(t)); });
+          if (!hits.length) return null;
+          hits.sort((a,b) => (pats.findIndex(p=>p.test(own(a))) - pats.findIndex(p=>p.test(own(b)))) || (a.contains(b) ? 1 : -1));
+          const r = hits[0].getBoundingClientRect();
+          return JSON.stringify({x: r.x + r.width/2, y: r.y + r.height/2, label: own(hits[0])});
+        })()""" % json.dumps(seen_labels))
+
+    clicked_labels = []
+    node_ids = []
+    # Up to 3 attempts: (0) menu row -> maybe a submenu, (1) submenu row
+    # using the SAME delta (its rows appeared after the first click),
+    # (2) hard reset: Escape, re-mark, search again with a clean slate.
+    for attempt in range(3):
+        if attempt == 0:
+            got = await mark_and_open_menu()
+            if got != "menu opened":
+                raise RuntimeError(f"tools menu did not open: {got}")
+            await sleep(2)
+        elif attempt == 2:
+            await pg.cmd("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+            await pg.cmd("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+            await sleep(1)
+            clicked_labels = []
+            got = await mark_and_open_menu()
+            if got != "menu opened":
+                raise RuntimeError(f"tools menu did not reopen: {got}")
+            await sleep(2)
+        rect = await find_fresh_upload_row(clicked_labels)
+        if not rect:
+            doc = await pg.cmd("DOM.getDocument", {"depth": 0})
+            node_ids = (await pg.cmd("DOM.querySelectorAll",
+                {"nodeId": doc["result"]["root"]["nodeId"], "selector": "input[type=file]"}))["result"].get("nodeIds") or []
+            if node_ids:
+                break  # inputs materialized without a further click
+            continue
+        try:
+            pt = json.loads(rect)
+        except (json.JSONDecodeError, TypeError):
+            print(f"  upload item: unparseable hit {rect!r}; skipping attempt")
+            continue
+        clicked_labels.append(pt.get("label"))
+        print(f"  upload item (attempt {attempt}): {pt.get('label')!r}")
+        for ev in ("mouseMoved", "mousePressed", "mouseReleased"):
+            await pg.cmd("Input.dispatchMouseEvent", {"type": ev, "x": pt["x"], "y": pt["y"], "button": "left", "clickCount": 1})
+        await sleep(6)
+        doc = await pg.cmd("DOM.getDocument", {"depth": 0})
+        node_ids = (await pg.cmd("DOM.querySelectorAll",
+            {"nodeId": doc["result"]["root"]["nodeId"], "selector": "input[type=file]"}))["result"].get("nodeIds") or []
+        if node_ids:
+            break
+    if not node_ids:
+        raise RuntimeError("no input[type=file] materialized after upload-row clicks")
+    return node_ids
+
+
 async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
     clip = load_clip(clip_id, episode)
     prompt = clip["prompt"]
@@ -191,77 +282,8 @@ async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
             #    enough for this surface), then feed the inputs directly and
             #    verify chips appear. If the first input registers nothing,
             #    try the others.
-            # UI DRIFT DEFENSE (2026-12-08): the upload row's LABEL keeps
-            # changing ("Upload files" -> "Files" -> "More uploads"), and a plain
-            # text search collides with the sidebar's own "Files" link — clicking
-            # that navigates away and kills the chat. Container-scoping also
-            # proved fragile (menu rows and the anchor row are not always in the
-            # same wrapper). The robust handle is a VISIBILITY DELTA: mark every
-            # element visible BEFORE the menu opens, then only ever click
-            # elements that appeared AFTER. Sidebar = old = untouchable.
-            async def mark_and_open_menu():
-                return await pg.js("""(()=>{
-                  const btn = [...document.querySelectorAll('button,[role=button]')].find(b => /upload & tools/i.test((b.getAttribute('aria-label')||'')+(b.textContent||'')));
-                  if (!btn) return 'no tools button';
-                  for (const e of document.querySelectorAll('[data-pre]')) e.removeAttribute('data-pre');
-                  for (const e of document.querySelectorAll('*')) if (e.offsetParent) e.setAttribute('data-pre','1');
-                  btn.click(); return 'menu opened';
-                })()""")
+            node_ids = await materialize_upload_inputs(pg)
 
-            async def find_fresh_upload_row(seen_labels):
-                return await pg.js("""(()=>{
-                  const own = e => [...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(' ').trim();
-                  const seen = %s;
-                  const fresh = [...document.querySelectorAll('*')].filter(e => e.offsetParent && !e.hasAttribute('data-pre'));
-                  const pats = [/upload/i, /^files?$/i, /^more uploads?$/i];
-                  const hits = fresh.filter(e => { const t = own(e); return t && !seen.includes(t) && pats.some(p => p.test(t)); });
-                  if (!hits.length) return null;
-                  hits.sort((a,b) => (pats.findIndex(p=>p.test(own(a))) - pats.findIndex(p=>p.test(own(b)))) || (a.contains(b) ? 1 : -1));
-                  const r = hits[0].getBoundingClientRect();
-                  return JSON.stringify({x: r.x + r.width/2, y: r.y + r.height/2, label: own(hits[0])});
-                })()""" % json.dumps(seen_labels))
-
-            clicked_labels = []
-            node_ids = []
-            # Up to 3 attempts: (0) menu row -> maybe a submenu, (1) submenu row
-            # using the SAME delta (its rows appeared after the first click),
-            # (2) hard reset: Escape, re-mark, search again with a clean slate.
-            for attempt in range(3):
-                if attempt == 0:
-                    got = await mark_and_open_menu()
-                    if got != "menu opened":
-                        raise RuntimeError(f"tools menu did not open: {got}")
-                    await asyncio.sleep(2)
-                elif attempt == 2:
-                    await pg.cmd("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
-                    await pg.cmd("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
-                    await asyncio.sleep(1)
-                    clicked_labels = []
-                    got = await mark_and_open_menu()
-                    if got != "menu opened":
-                        raise RuntimeError(f"tools menu did not reopen: {got}")
-                    await asyncio.sleep(2)
-                rect = await find_fresh_upload_row(clicked_labels)
-                if not rect:
-                    doc = await pg.cmd("DOM.getDocument", {"depth": 0})
-                    node_ids = (await pg.cmd("DOM.querySelectorAll",
-                        {"nodeId": doc["result"]["root"]["nodeId"], "selector": "input[type=file]"}))["result"]["nodeIds"]
-                    if node_ids:
-                        break  # inputs materialized without a further click
-                    continue
-                pt = json.loads(rect)
-                clicked_labels.append(pt.get("label"))
-                print(f"  upload item (attempt {attempt}): {pt.get('label')!r}")
-                for ev in ("mouseMoved", "mousePressed", "mouseReleased"):
-                    await pg.cmd("Input.dispatchMouseEvent", {"type": ev, "x": pt["x"], "y": pt["y"], "button": "left", "clickCount": 1})
-                await asyncio.sleep(6)
-                doc = await pg.cmd("DOM.getDocument", {"depth": 0})
-                node_ids = (await pg.cmd("DOM.querySelectorAll",
-                    {"nodeId": doc["result"]["root"]["nodeId"], "selector": "input[type=file]"}))["result"]["nodeIds"]
-                if node_ids:
-                    break
-            if not node_ids:
-                raise RuntimeError("no input[type=file] materialized after upload-row clicks")
             attached = False
             for nid in node_ids:
                 await pg.cmd("DOM.setFileInputFiles", {"files": [str(p) for p in REFS], "nodeId": nid})
