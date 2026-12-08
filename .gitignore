@@ -39,3 +39,6 @@ dashboard_smoke.log
 # HyperNexus runtime state (never track)
 .hypernexus/
 **/.hypernexus/
+
+# Regenerable QC artifacts (assembled seam frames; rebuild via production/assemble.py)
+production/*/assembled/seams/

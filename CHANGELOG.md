@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.1] - 2026-12-08
+### Added
+- `production/assemble.py`: shotlist-driven episode assembly + boundary QC (delivers the IDEAS.md "Automated assembly + boundary QC" item). Reads `shotlist.csv` as the single source of truth for order and expected durations; refuses to assemble with missing clips unless `--allow-partial`; machine-verifies per-clip specs (10.027s±0.25 / 1280x720 / audio present), assembles with per-stream normalization (concat FILTER, not the frame-duplicating `-r` concat-demuxer path), then verifies the output: total duration vs sum of *measured* inputs, full-decode integrity, and one extractable frame per seam. `--check` runs QC without encoding. Verified against S1E1: `QC: PASS (partial)` on title + E1-01..E1-10.
+### Fixed
+- Duration-math lesson baked in: the generator's real output (10.027s) differs from the nominal CSV spec (10s), so QC compares against measured sums, not nominal ones.
+
 ## [1.8.0] - 2026-12-07 — THE DOWNLOADS GATE IS OPEN
 ### Added
 - **All 10 rendered S1E1 clips recovered into the workspace** (`production/S1E1/clips/E1-01.mp4` … `E1-10.mp4`): each was downloaded from its Gemini chat via Edge CDP and moved in from Downloads under Robert's authorization. Every file verified: 10.03s / 1280x720, frames checked against the shot list and corrected character references.
