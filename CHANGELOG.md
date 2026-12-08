@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.7.9] - 2026-12-07
+### Fixed
+- **Tray icon vanished on hover (Robert's report).** Root cause analysis showed a healthy tray icon survives hover (verified by automated hover reproduction), so the symptom was a *ghost icon* — the tray process had died and Windows only culls ghost icons when you hover them. Two real defects behind that, both fixed:
+  1. `start_tray_hidden.ps1` / `start_dashboard_hidden.ps1`: `Start-Process` throws `Key in dictionary: 'Home' / 'HOME'` when the environment carries both cases of the variable (Git Bash / Cygwin parents do this), and `$ErrorActionPreference='SilentlyContinue'` swallowed it — the launch died with no trace. Both launchers now drop the duplicate env key first and surface spawn failures into the log instead of exiting 0 blindly.
+  2. `tray_runner.py`: no crash forensics existed, so a dead tray left no evidence. It now writes fatal tracebacks to `tray.log`, keeps a `tray.pid` single-instance guard (a second tray means duplicate icons fighting over the menu), and refuses double-starts.
+### Added
+- `start_tray_hidden.vbs` + `start_tray_hidden.ps1`: console-independent tray launch (pythonw, detached, BelowNormal) — closing a terminal can no longer kill the tray and create a ghost icon.
+- Human verification done: Robert sighted the tray icon on the desktop (first ever); hover survival verified by automated reproduction on a healthy instance.
+
 ## [1.7.8] - 2026-12-07
 ### Fixed
 - Restored `CONVERSATION_SCRIPT_COMPLETE.txt` from git (the canonical corpus file had gone missing from the working tree outside git — dashboard corpus search and the parity check both read it; deletion was accidental, not a decision).

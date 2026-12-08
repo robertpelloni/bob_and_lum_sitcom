@@ -8,15 +8,32 @@ BelowNormal, bound to 127.0.0.1, logging to dashboard.log.
 Usage: python tray_runner.py [--port 8765] [--headless]
 Windows: tray mode by default (DISPLAY is a Unix concept - do not gate on it).
 """
-import argparse, json, os, subprocess, sys, threading, time, urllib.request, webbrowser
+import argparse, json, os, subprocess, sys, threading, time, traceback, urllib.request, webbrowser
 from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent
+TRAY_LOG = REPO_ROOT / "tray.log"
+TRAY_PIDFILE = REPO_ROOT / "tray.pid"
 DASHBOARD_SCRIPT = REPO_ROOT / "dashboard.py"
 MANAGE_SCRIPT = REPO_ROOT / "transcribeme" / "manage_corpus.py"
 LOG_PATH = REPO_ROOT / "dashboard.log"
 DEFAULT_PORT = 8765
 dashboard_process = None
 server_lock = threading.Lock()
+
+def tray_already_running():
+    """A stray second tray shows a second icon and both fight over the menu.
+    PID reuse is guarded by checking the process really is tray_runner."""
+    try:
+        pid = int(TRAY_PIDFILE.read_text().strip())
+        out = subprocess.run(["wmic", "process", "where", f"ProcessId={pid}", "get", "CommandLine"],
+                             capture_output=True, text=True, timeout=10).stdout
+        return "tray_runner" in out
+    except Exception:
+        return False
+
+def write_pidfile():
+    try: TRAY_PIDFILE.write_text(str(os.getpid()), encoding="utf-8")
+    except Exception: pass
 
 def dashboard_alive(port):
     try:
@@ -116,6 +133,9 @@ def main():
     ap.add_argument("--headless", action="store_true", help="CLI daemon mode, no tray icon")
     ap.add_argument("--status", action="store_true", help="Print dashboard RUNNING/STOPPED for the port and exit (starts nothing)")
     a = ap.parse_args()
+    if not a.status and tray_already_running():
+        print(f"Tray already running (see {TRAY_PIDFILE}); refusing to start a second icon.")
+        return
     if a.status:
         print(f"Dashboard {'RUNNING' if dashboard_alive(a.port) else 'STOPPED'} on http://127.0.0.1:{a.port}")
         return
@@ -137,4 +157,18 @@ def main():
             try:
                 while True: time.sleep(1)
             except KeyboardInterrupt: quit_all()
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    write_pidfile()
+    try:
+        main()
+    except BaseException:
+        # A tray that dies leaves a GHOST icon that Windows only culls on hover
+        # (owner window no longer responds) — the exact "disappeared when I
+        # hovered" symptom. Record why it died so the next report is evidence.
+        try:
+            with open(TRAY_LOG, "a", encoding="utf-8") as f:
+                f.write(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] tray_runner FATAL, pid {os.getpid()}\n")
+                traceback.print_exc(file=f)
+        except Exception:
+            pass
+        raise

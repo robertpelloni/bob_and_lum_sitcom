@@ -28,9 +28,13 @@ __pycache__/
 # Local audio recovery 2026-11-08, never commit 
 transcribeme/_recovered_20261108/ 
 
-# Runtime logs (generated)
+# Runtime logs (generated) + tray runtime state
 dashboard.log
 dashboard.log.err
+tray.log
+tray.log.err
+tray.pid
+dashboard_smoke.log
 
 # HyperNexus runtime state (never track)
 .hypernexus/

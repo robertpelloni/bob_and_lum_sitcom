@@ -101,5 +101,6 @@ $p = Start-Process python -ArgumentList 'transcribeme/manage_corpus.py --check' 
 - Build/verify everything: `.\build.ps1` (compile + check + stats + re-index + HTML rebuild; `-SkipHtml` for a fast pass).
 - Stop: dashboard **System → Quit**, tray **Quit All**, or `Invoke-RestMethod -Method Post http://127.0.0.1:8765/api/quit`. Nothing in this repo may add itself to Startup without explicit approval.
 - Tray icon (v1.5.0 fix): `python tray_runner.py` shows a Windows tray icon (Open/Start/Stop/Restart/Check/View log/Quit All). Pre-1.5.0 it silently fell back to CLI on Windows due to a `$DISPLAY` gate.
+- **Recommended tray launch (v1.7.9): double-click `start_tray_hidden.vbs`** (pythonw, detached, BelowNormal, single-instance via `tray.pid`). A tray started from a terminal DIES when that terminal closes, leaving a ghost icon that Windows only removes when you hover it — the "icon disappeared on hover" symptom. v1.7.9 also fixed a silent `Start-Process` failure (env `Home`/`HOME` case collision) that could kill both hidden launchers with no trace. If the icon vanishes on hover, the tray process died: check `tray.log` (fatal tracebacks land there) and relaunch via the VBS.
 - Troubleshooting: `8765 in use` → pick `--port 8766` everywhere; blank prompts → run Re-index in Pipeline; stale HTML → Rebuild WordPress HTML; check `dashboard.log` in System section.
 

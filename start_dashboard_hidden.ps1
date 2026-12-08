@@ -1,6 +1,9 @@
 # Hidden headless launcher - no popup, BelowNormal, single-instance (identity-checked)
 # Port 8765: 8080 on this laptop belongs to another local service, never kill/assume it.
 $ErrorActionPreference = 'SilentlyContinue'
+# BUGFIX (v1.7.9): parents that set both 'Home' and 'HOME' (Git Bash / Cygwin)
+# make Start-Process throw on the case-collision; drop the duplicate first.
+if ($env:Home -and $env:HOME) { Remove-Item Env:HOME -ErrorAction SilentlyContinue }
 $repo = 'C:\Users\hyper\workspace\bob_and_lum_sitcom'
 $log = Join-Path $repo 'dashboard.log'
 $port = 8765
