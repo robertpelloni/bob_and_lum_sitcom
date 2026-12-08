@@ -50,6 +50,9 @@ None locally. Latency normal post-v1.8.8 (threaded server): `/api/status` 0.14s,
 ## Edge CDP half — dashboard sweep (Phase 2/3, local target)
 - Attached to Edge :9222 and drove the dashboard UI in a real page: all **8 sections render** (`sec-overview`, `sec-read`, `sec-prompts`, `sec-corpus`, `sec-files`, `sec-pipeline`, `sec-canon`, `sec-system`), title correct, `GET /api/status` 200, search `q=bob` returns 26,830 hits, prompts 102 canonical + 177 historical. No console errors captured during the interactive probe. Combined with `qa_routes.py`'s 43-probe matrix (40 PASS / 3 SKIP-by-design), the local column of the Phase 5 coverage matrix is complete; the Muse.ai column remains blocked on Muse sign-in.
 
+## Edge CDP half — toolized (v1.8.17)
+- `production/qa_cdp_sweep.py` now produces the "Local Edge CDP" column mechanically: telemetry listeners (Runtime/Log/Network/Page) attached before navigation, console errors + uncaught exceptions + failed requests/4xx/5xx classified, all 8 dashboard sections + 12 in-page route fetches verified. Latest live run: **8/8 sections, 12/12 routes, 0 console findings, 0 protocol noise** (2 WARN rows = the deliberate 404-edge probe, correctly caught by the Network listener). Route drift: none.
+
 ## Prioritized fix plan (Phase 5 deliverable)
 
 **P0 — blockers**

@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.17] - 2026-12-08
+### Added — the Edge-CDP half of the dual-agent audit, as a tool
+- `production/qa_cdp_sweep.py`: drives the dashboard in a REAL Edge tab with the audit spec's telemetry listeners (Runtime/Log/Network/Page) attached **before** navigation, so page-load-time errors are captured too. Reports console errors/uncaught exceptions, failed requests and 4xx/5xx from the page's own fetches, and that all 8 dashboard sections render — the "Local Edge CDP" column of the Phase 5 coverage matrix. Same drift discipline as `qa_routes.py` (manifest parsed from dashboard.py's dispatch source; UNCOVERED/STALE fails the sweep). Safety gate unchanged: read-only GET probes, `/api/quit` never called.
+- `Page.events` (gemini_generate): CDP events were being **dropped** by the reader — console errors and network failures would have made the audit run blind. Events now land in a bounded deque (500, newest kept); responses still resolve their futures exactly once, unmatched responses are kept for the protocol-noise bucket.
+### Added — tests
+- `tests/test_qa_cdp_sweep.py` (7 tests): event capture vs response resolution, unmatched-response retention, the 500-cap, classifier buckets (console severity, uncaught exception with line number, network failures/4xx, log entries, protocol noise, clean run). Plus a malformed-telemetry guard in the classifier (a non-numeric HTTP status can't crash a sweep).
+### Verified
+- Suite 91/91 under both unittest and pytest. **Live sweep vs the production dashboard: 8/8 sections render, 12/12 in-page route probes pass, 0 console findings, 0 protocol noise** — the only 2 WARN rows are the deliberate 404-edge probe being caught by the network listener (the tool proving itself). Route manifest: no drift.
+
 ## [1.8.16] - 2026-12-08
 ### Fixed — the E1-11 pilot's real root cause: a silent no-op send
 - Post-timeout DOM forensics on the live tab found the prompt still sitting in the composer (`RICH-TEXTAREA .ql-editor`) with zero sent-message bubbles and zero videos: the send click hit a disabled button on the signed-out session and **silently did nothing** — the harness had logged "sent" and polled 420s for a video that could not exist.

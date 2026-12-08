@@ -27,6 +27,7 @@ its own tab(s) on :9222 and closes only those. Existing user tabs untouched.
 """
 import argparse
 import asyncio
+import collections
 import csv
 import io
 import json
@@ -129,6 +130,10 @@ class Page:
         self.tab_id = tab_id
         self.seq = 0
         self.pending = {}
+        # CDP EVENTS (console errors, network failures, fileChooserOpened...)
+        # are captured here instead of being dropped. Bounded: a long batch must
+        # not leak memory, and the newest events are what forensics needs.
+        self.events = collections.deque(maxlen=500)
         self.reader = asyncio.ensure_future(self._read_loop())
 
     async def _read_loop(self):
@@ -139,6 +144,8 @@ class Page:
                 break
             if "id" in m and m["id"] in self.pending:
                 self.pending.pop(m["id"]).set_result(m)
+            else:
+                self.events.append(m)  # event or unmatched response
         # Reader exit = the connection is gone. WITHOUT this, an in-flight
         # cmd() future awaits forever and the whole batch hangs — and Edge
         # crashing mid-generation is exactly when that matters. Fail fast
