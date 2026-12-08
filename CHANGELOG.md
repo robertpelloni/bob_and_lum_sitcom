@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.7] - 2026-12-08
+### Added
+- `production/run_episode.py`: the one-command episode pipeline (PREFLIGHT -> GENERATE -> CLIP-QC -> GATE -> ASSEMBLE), replacing the three-tool manual sequence that lived in an agent's head. Exit-code contract: 0 done / 2 environment blocked (human action fixes it: sign in or run the launcher) / 1 stage failed. Preflight refuses to generate anything when CDP is dead, so a half-finished episode can never be blamed on a dead browser. Every stage idempotent; `--from-stage` resumes surgically.
+- `tests/test_run_episode.py` (9 tests): pins stage dispatch and the idempotence contract. Worth its keep on the first read: `main()` had **no dispatch branch for the `assemble` stage** — the loop fell through with the previous stage's rc and printed PIPELINE COMPLETE without ever assembling (the v1.8.2 silent-no-op class). Fixed and pinned.
+### Fixed
+- `production/assemble.py::ffprobe`: garbage/N-A ffprobe output now degrades to empty specs so the caller FLAGS the clip instead of crashing mid-assembly.
+- Parse hardening at the three lint-flagged sites: shotlist `duration_s` garbage warns and assumes 10s (was: raw ValueError mid-assembly); `resolve_batch`'s clip-tail parse is belt-and-braces; a `--batch` typo now hits argparse's error path with the expected format instead of a traceback.
+- CSV row parsing in `assemble.py` / `gemini_generate.py` / `verify_dialogue.py` now states `zip(..., strict=False)` explicitly — rows may drop trailing empty columns; the old unflagged form hid the intent.
+- `production/gemini_generate.py` upload attach: UI drift (2026-12-08) renamed the local-upload entry ("Upload files" -> "Files"/"More uploads"), and text-matching collided with the sidebar's own "Files" link (clicking it would navigate away and kill the chat). Rewritten around a visibility DELTA — mark everything visible before the tools menu opens, click only elements that appeared after — so the sidebar can never win regardless of label. Three-attempt ladder covers menu row -> submenu row -> Escape-and-retry. **Honesty note: compile+suite green, live validation pending — Edge CDP :9222 is down (see 1.8.6).**
+### Verified
+- Suite 37/37 (28 prior + 9 new). Prior lint advisories retired: stale `verify_dialogue` test kwarg finding, `zip` without `strict`, and a `shutil` import note that predated the orchestrator's final shape.
+
 ## [1.8.6] - 2026-12-08
 ### Fixed — Edge CDP :9222 root cause identified and reduced to one click
 - Diagnosis: the debug flag works fine in Edge 158 (throwaway profile bound :9223 in 3s), so the dead :9222 was never a broken Edge. Chrome 136+ (Edge inherits) **silently ignores `--remote-debugging-port` on the default user data dir unless `--user-data-dir` is passed explicitly** — and Edge's 4:14 AM auto-update relaunch (`--restore-last-session`) kept the port flag but dropped the explicit dir switch. Net effect: flag on the command line, nothing listening.

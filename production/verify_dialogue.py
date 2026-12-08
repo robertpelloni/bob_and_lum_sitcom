@@ -145,7 +145,7 @@ def load_dialogue(episode, clip_id=None):
     for r in rows[1:]:
         if not r:
             continue
-        d = dict(zip(hdr, r))
+        d = dict(zip(hdr, r, strict=False))  # rows may drop trailing empty columns
         if d["kind"] == "title card":
             continue                      # no dialogue to verify on the card
         if clip_id and d["clip_id"] != clip_id:

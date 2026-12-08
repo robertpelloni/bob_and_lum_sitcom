@@ -57,8 +57,13 @@ GEN_TIMEOUT_S = 420  # generation observed minutes-long; 7 min ceiling per clip
 
 def http_json(url, method="GET"):
     req = urllib.request.Request(url, method=method)
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return json.load(r)
+    except (OSError, json.JSONDecodeError) as e:
+        # CDP endpoint down or answering non-JSON: surface a clear failure that
+        # the per-clip report catches, instead of a bare URLError traceback.
+        raise RuntimeError(f"CDP request failed: {url} ({e})") from e
 
 
 def shotlist_path(episode):
@@ -81,7 +86,7 @@ def load_clip(clip_id, episode=DEFAULT_EPISODE):
     hdr, rows = shotlist_rows(episode)
     for r in rows:
         if r and r[0] == clip_id:
-            return dict(zip(hdr, r))
+            return dict(zip(hdr, r, strict=False))  # rows may drop trailing empty columns
     raise SystemExit(f"{clip_id} not in {episode} shotlist")
 
 
@@ -101,7 +106,11 @@ def resolve_batch(episode, lo, hi):
         tail = clip_id.rsplit("-", 1)[-1]
         if not tail.isdigit() or r[kind_idx] == "title card":
             continue
-        if lo <= int(tail) <= hi:
+        try:
+            n = int(tail)  # isdigit() above makes this belt-and-braces
+        except ValueError:
+            continue
+        if lo <= n <= hi:
             out.append(clip_id)
     return out
 
@@ -182,33 +191,77 @@ async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
             #    enough for this surface), then feed the inputs directly and
             #    verify chips appear. If the first input registers nothing,
             #    try the others.
-            await pg.js("""(()=>{
-              const btn = [...document.querySelectorAll('button,[role=button]')].find(b => /upload & tools/i.test((b.getAttribute('aria-label')||'')+(b.textContent||'')));
-              if (!btn) return 'no tools button';
-              btn.click(); return 'menu opened';
-            })()""")
-            await asyncio.sleep(2)
-            rect = await pg.js("""(()=>{
-              const els = [...document.querySelectorAll('div,span,button,li,[role=menuitem]')].filter(e => {
-                if (!e.offsetParent) return false;
-                const own = [...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(' ').trim();
-                return /^upload files?$/i.test(own);
-              });
-              if (!els.length) return null;
-              const r = els[0].getBoundingClientRect();
-              return JSON.stringify({x: r.x + r.width/2, y: r.y + r.height/2});
-            })()""")
-            if not rect:
-                raise RuntimeError("no Upload files item in tools menu")
-            pt = json.loads(rect)
-            for ev in ("mouseMoved", "mousePressed", "mouseReleased"):
-                await pg.cmd("Input.dispatchMouseEvent", {"type": ev, "x": pt["x"], "y": pt["y"], "button": "left", "clickCount": 1})
-            await asyncio.sleep(6)
-            doc = await pg.cmd("DOM.getDocument", {"depth": 0})
-            node_ids = (await pg.cmd("DOM.querySelectorAll",
-                {"nodeId": doc["result"]["root"]["nodeId"], "selector": "input[type=file]"}))["result"]["nodeIds"]
+            # UI DRIFT DEFENSE (2026-12-08): the upload row's LABEL keeps
+            # changing ("Upload files" -> "Files" -> "More uploads"), and a plain
+            # text search collides with the sidebar's own "Files" link — clicking
+            # that navigates away and kills the chat. Container-scoping also
+            # proved fragile (menu rows and the anchor row are not always in the
+            # same wrapper). The robust handle is a VISIBILITY DELTA: mark every
+            # element visible BEFORE the menu opens, then only ever click
+            # elements that appeared AFTER. Sidebar = old = untouchable.
+            async def mark_and_open_menu():
+                return await pg.js("""(()=>{
+                  const btn = [...document.querySelectorAll('button,[role=button]')].find(b => /upload & tools/i.test((b.getAttribute('aria-label')||'')+(b.textContent||'')));
+                  if (!btn) return 'no tools button';
+                  for (const e of document.querySelectorAll('[data-pre]')) e.removeAttribute('data-pre');
+                  for (const e of document.querySelectorAll('*')) if (e.offsetParent) e.setAttribute('data-pre','1');
+                  btn.click(); return 'menu opened';
+                })()""")
+
+            async def find_fresh_upload_row(seen_labels):
+                return await pg.js("""(()=>{
+                  const own = e => [...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(' ').trim();
+                  const seen = %s;
+                  const fresh = [...document.querySelectorAll('*')].filter(e => e.offsetParent && !e.hasAttribute('data-pre'));
+                  const pats = [/upload/i, /^files?$/i, /^more uploads?$/i];
+                  const hits = fresh.filter(e => { const t = own(e); return t && !seen.includes(t) && pats.some(p => p.test(t)); });
+                  if (!hits.length) return null;
+                  hits.sort((a,b) => (pats.findIndex(p=>p.test(own(a))) - pats.findIndex(p=>p.test(own(b)))) || (a.contains(b) ? 1 : -1));
+                  const r = hits[0].getBoundingClientRect();
+                  return JSON.stringify({x: r.x + r.width/2, y: r.y + r.height/2, label: own(hits[0])});
+                })()""" % json.dumps(seen_labels))
+
+            clicked_labels = []
+            node_ids = []
+            # Up to 3 attempts: (0) menu row -> maybe a submenu, (1) submenu row
+            # using the SAME delta (its rows appeared after the first click),
+            # (2) hard reset: Escape, re-mark, search again with a clean slate.
+            for attempt in range(3):
+                if attempt == 0:
+                    got = await mark_and_open_menu()
+                    if got != "menu opened":
+                        raise RuntimeError(f"tools menu did not open: {got}")
+                    await asyncio.sleep(2)
+                elif attempt == 2:
+                    await pg.cmd("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+                    await pg.cmd("Input.dispatchKeyEvent", {"type": "keyUp", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+                    await asyncio.sleep(1)
+                    clicked_labels = []
+                    got = await mark_and_open_menu()
+                    if got != "menu opened":
+                        raise RuntimeError(f"tools menu did not reopen: {got}")
+                    await asyncio.sleep(2)
+                rect = await find_fresh_upload_row(clicked_labels)
+                if not rect:
+                    doc = await pg.cmd("DOM.getDocument", {"depth": 0})
+                    node_ids = (await pg.cmd("DOM.querySelectorAll",
+                        {"nodeId": doc["result"]["root"]["nodeId"], "selector": "input[type=file]"}))["result"]["nodeIds"]
+                    if node_ids:
+                        break  # inputs materialized without a further click
+                    continue
+                pt = json.loads(rect)
+                clicked_labels.append(pt.get("label"))
+                print(f"  upload item (attempt {attempt}): {pt.get('label')!r}")
+                for ev in ("mouseMoved", "mousePressed", "mouseReleased"):
+                    await pg.cmd("Input.dispatchMouseEvent", {"type": ev, "x": pt["x"], "y": pt["y"], "button": "left", "clickCount": 1})
+                await asyncio.sleep(6)
+                doc = await pg.cmd("DOM.getDocument", {"depth": 0})
+                node_ids = (await pg.cmd("DOM.querySelectorAll",
+                    {"nodeId": doc["result"]["root"]["nodeId"], "selector": "input[type=file]"}))["result"]["nodeIds"]
+                if node_ids:
+                    break
             if not node_ids:
-                raise RuntimeError("no input[type=file] in the composer")
+                raise RuntimeError("no input[type=file] materialized after upload-row clicks")
             attached = False
             for nid in node_ids:
                 await pg.cmd("DOM.setFileInputFiles", {"files": [str(p) for p in REFS], "nodeId": nid})
@@ -293,7 +346,13 @@ async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
             src = DOWNLOADS / sorted(final)[0]
             dst = clips_dir(episode) / f"{clip_id}.mp4"
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dst))
+            try:
+                shutil.move(str(src), str(dst))
+            except OSError as e:
+                # Windows AV scanners briefly lock fresh downloads; keep polling
+                # (the loop retries) rather than failing an otherwise-good clip.
+                print(f"  move retry ({e.__class__.__name__})")
+                continue
             print(f"  saved -> {dst.relative_to(REPO_ROOT)} ({dst.stat().st_size} bytes)")
             return dst
     raise RuntimeError("download never landed in Downloads")
@@ -310,7 +369,11 @@ def main():
     if a.clip:
         ids = [a.clip]
     elif a.batch:
-        lo, hi = (int(x) for x in a.batch.split("-"))
+        try:
+            lo, hi = (int(x) for x in a.batch.split("-"))
+        except ValueError:
+            # covers both bad digits and wrong arity (split must yield exactly 2)
+            ap.error(f"--batch must look like 11-18, got {a.batch!r}")
         ids = resolve_batch(a.episode, lo, hi)
         if not ids:
             ap.error(f"no clips in {a.episode} shotlist for range {a.batch}")

@@ -65,8 +65,13 @@ def ffprobe(exe, path):
     r = subprocess.run([str(probe), "-v", "error", "-show_entries",
                         "format=duration:stream=codec_type,width,height",
                         "-of", "json", str(path)], capture_output=True, text=True, timeout=60)
-    d = json.loads(r.stdout or "{}")
-    dur = float(d.get("format", {}).get("duration", 0))
+    try:
+        d = json.loads(r.stdout or "{}")
+        dur = float(d.get("format", {}).get("duration", 0))
+    except (json.JSONDecodeError, TypeError, ValueError):
+        # ffprobe garbage output or an "N/A" duration (corrupt file): degrade to
+        # empty specs so the caller's checks FLAG the clip instead of crashing.
+        d, dur = {}, 0.0
     streams = d.get("streams", [])
     v = next((s for s in streams if s.get("codec_type") == "video"), {})
     has_audio = any(s.get("codec_type") == "audio" for s in streams)
@@ -85,13 +90,20 @@ def load_plan(episode):
     for r in rows[1:]:
         if not r:
             continue
-        d = dict(zip(hdr, r))
+        d = dict(zip(hdr, r, strict=False))  # rows may drop trailing empty columns
         clip_id = d["clip_id"]
         if clip_id.endswith("-00") or d["kind"] == "title card":
             src = ep_dir / "title-card.mp4"
         else:
             src = ep_dir / "clips" / f"{clip_id}.mp4"
-        plan.append({"id": clip_id, "src": src, "expected_s": float(d["duration_s"] or 10)})
+        try:
+            expected_s = float(d["duration_s"] or 10)
+        except (TypeError, ValueError):
+            # Garbage in the shotlist's duration_s: keep assembling but SAY SO —
+            # a silent default would hide a malformed source-of-truth row.
+            print(f"WARN: {clip_id} duration_s={d['duration_s']!r} not numeric; assuming 10s")
+            expected_s = 10.0
+        plan.append({"id": clip_id, "src": src, "expected_s": expected_s})
     return ep_dir, plan
 
 
