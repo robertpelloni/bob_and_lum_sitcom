@@ -58,6 +58,22 @@ One page, high-value first, no subpages:
 - **System** — tray/log/quit controls, `dashboard.log` viewer.
 Every ambiguous element has a `?`/tooltip. Quit stops only this dashboard; restart via tray or launcher below.
 
+### 2b. Production Pipeline (episodes: generate -> QC -> gate -> assemble)
+The episode pipeline lives in `production/` and runs end to end with ONE command:
+```powershell
+py -3.12 production/run_episode.py --episode S1E1
+```
+Stages (each idempotent; `--from-stage {preflight,generate,clip-qc,gate,assemble}` resumes surgically):
+1. **PREFLIGHT** — is Edge CDP `:9222` reachable, is Gemini signed in, is ffmpeg present, is an STT backend available? Exit 2 = environment blocked (fix and re-run), so a half-finished episode is never blamed on a dead browser.
+2. **GENERATE** — `production/gemini_generate.py` per missing clip only (fresh Gemini chat, 4 reference photos, verbatim shotlist dialogue). Existing clips are never regenerated.
+3. **CLIP-QC** — duration/resolution/audio spec check via `production/assemble.py --check`.
+4. **GATE** — `production/verify_dialogue.py` transcribes each clip (faster-whisper on `py -3.12`, whisper CLI/whisper.cpp/vosk fallbacks) and scores it against the shotlist dialogue. Skip with `--skip-gate` on an interpreter without STT.
+5. **ASSEMBLE** — `production/assemble.py` builds the full episode + boundary-frame QC artifacts under `production/<EP>/assembled/`.
+Exit codes are the contract: 0 done / 2 environment blocked / 1 stage failed. Run the whole thing under `py -3.12` (faster-whisper) or pass `--skip-gate`.
+Shotlist = single source of truth: `production/<EP>/shotlist.csv` carries clip IDs, dialogue, and specs.
+
+**Edge CDP `:9222` troubleshooting:** Chrome 136+ (Edge inherits) SILENTLY IGNORES `--remote-debugging-port` on the default profile unless `--user-data-dir` is passed explicitly — Edge auto-update relaunches keep the flag and drop the dir, so the flag looks right and nothing listens. Recovery is one double-click of `start_edge_cdp.vbs` (quits Edge, relaunches with the explicit profile dir + `--restore-last-session`, verifies the bind; tabs restore, ~10s). Don't run it while downloads or generations are in flight. Details in `production/PRODUCTION.md`.
+
 ### 3. Kling AI Prompt Catalog Extraction
 Re-index scene prompts from screenplay files into SQLite:
 ```bash

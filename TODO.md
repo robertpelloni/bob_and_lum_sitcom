@@ -38,4 +38,7 @@
 - [x] Build + prove `production/gemini_generate.py` (attach refs / tool select / send / download / auto-file all verified working).
 - [x] Episode-generic generation harness (really landed v1.8.5 — the v1.8.2 claim was a silent no-op, corrected in CHANGELOG) + assembler/harness unit tests (28/28 green).
 - [x] Assembly + boundary QC automation (`production/assemble.py`, done v1.8.1: QC PASS (partial) on the 11 present segments).
-- [ ] Generate E1-11..E1-18 (8 clips) — BLOCKED: Edge Google session signed out mid-run. After Robert re-signs in: `python production/gemini_generate.py --batch 11-18`, then rebuild `assembled/` with the full 18 and run the boundary QC.
+- [x] One-command episode orchestrator (`production/run_episode.py`, v1.8.7: PREFLIGHT->GENERATE->CLIP-QC->GATE->ASSEMBLE, exit-code contract, `--from-stage` resume; its contract tests caught a missing assemble dispatch branch). Speech acceptance gate (`production/verify_dialogue.py`, v1.8.3-1.8.4: all 9 dialogue-bearing S1E1 clips pass at 1.00).
+- [ ] Generate E1-11..E1-18 (8 clips) — BLOCKED on two things: (1) Edge CDP `:9222` is down (Chrome 136+ default-profile restriction; one double-click of `start_edge_cdp.vbs` fixes it, see DEPLOY.md), (2) a signed-in gemini.google.com session in that Edge. Then: `py -3.12 production/run_episode.py --episode S1E1` runs the rest unattended (generate missing -> QC -> dialogue gate -> full assembly + boundary frames).
+- [ ] Re-render E1-01 (wrong Lum likeness noted during clip recovery) once generation is unblocked; back up the current clip first.
+- [ ] Open creative call (Robert): caption wording for the beat moment — "(beat)" vs "(dead silence)".

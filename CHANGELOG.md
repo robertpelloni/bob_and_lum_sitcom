@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.9] - 2026-12-08
+### Docs — the production pipeline finally has a manual
+- `DEPLOY.md`: new "Production Pipeline (episodes: generate -> QC -> gate -> assemble)" section — `run_episode.py` one-command flow, all five stages with their exit-code contract, the shotlist-as-source-of-truth rule, and the Edge CDP :9222 troubleshooting entry (Chrome 136+ default-profile restriction + `start_edge_cdp.vbs` recovery). The pipeline was the repo's biggest feature area and appeared nowhere in the user manual.
+- `ROADMAP.md` Phase 4: corrected a factually stale line — the "downloads gate" closed in v1.8.0 (clips recovered, partial assembly built); the current blocker is generation access (Edge CDP + Gemini sign-in), not clip transport.
+- `TODO.md` production queue: folded in the v1.8.3-1.8.7 deliverables (speech gate, orchestrator), restated the E1-11..E1-18 blocker in its real two parts, and logged the two open items (E1-01 re-render for the wrong Lum likeness; caption wording call).
+
 ## [1.8.8] - 2026-12-08
 ### Fixed — dashboard request queueing (head-of-line blocking)
 - `dashboard.py` now serves on a `ThreadingServer` (one thread per connection, daemon threads). The stock `TCPServer` handled ONE request at a time while two handlers do seconds of work (`/api/search` scans the 6MB corpus line by line; `/api/check` spawns a subprocess), so the UI's parallel fetches serialized: measured 23.8s first-hit `/api/status`, and a 5-request burst crawled to 3.14s wall with `/api/log` waiting 3.1s behind `/api/search`. After: same burst 0.99s wall (equal to the slowest request), 0.72s on re-burst. The dashboard UI fires several fetches per page load, so this hit every page.

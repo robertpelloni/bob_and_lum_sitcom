@@ -29,7 +29,8 @@ No further dashboard or tray versions. Bug fixes only if the dashboard stops wor
 ## Phase 4: Audio Synthesis & Multimodal Rendering — THE ONLY ACTIVE PHASE
 
 Nothing in this phase has started. It needs owner choices and accounts (Kling, TTS provider), not more repo tooling.
-**2026-12-07:** the Gemini/Veo access window (active until Dec 3, 2026) has passed — video generation is gated on an owner provider decision (renew, or approve a labelled fallback generator). S1E1 clips E1-11..E1-18 and all of S1E2 remain ungenerated; assembly remains gated on clip files reaching the workspace (downloads gate).
+**2026-12-07:** the Gemini/Veo access window (active until Dec 3, 2026) has passed — video generation is gated on an owner provider decision (renew, or approve a labelled fallback generator).
+**2026-12-08 status:** the downloads gate is CLOSED (v1.8.0: all 10 rendered clips recovered via Edge CDP, first assembly `S1E1_partial_E1-00-E1-10.mp4` built and decode-clean). Generation tooling is complete (`production/run_episode.py` one-command pipeline, v1.8.7-1.8.8). Remaining blocker for S1E1 E1-11..E1-18 and all of S1E2: Edge CDP `:9222` is down (one double-click of `start_edge_cdp.vbs` — see DEPLOY.md) and a signed-in gemini.google.com session in that Edge.
 - [ ] Extract character voice samples from raw media transcripts (`transcribeme/*.mp4` / `IMG_*.MOV`).
 - [ ] Train/configure ElevenLabs or open-source voice models for Bob and Lum's distinctive Detroit cadence and vocal rhythm.
 - [ ] Synchronize synthetic voice tracks with Kling generated video shots.
