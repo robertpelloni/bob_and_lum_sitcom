@@ -6,10 +6,18 @@ import unittest
 # Loaded by explicit file path (production/ is a script dir, not a package) —
 # unambiguous for both runtime and static analysis.
 _VD_PATH = pathlib.Path(__file__).resolve().parent.parent / "production" / "verify_dialogue.py"
-_spec = importlib.util.spec_from_file_location("verify_dialogue", _VD_PATH)
-assert _spec is not None and _spec.loader is not None
-vd = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(vd)
+def _load():
+    # Function scope so the raise-guard narrows a LOCAL: module-level narrowing
+    # after a guard is where analyzers disagree, and we want zero ambiguity.
+    spec = importlib.util.spec_from_file_location("verify_dialogue", _VD_PATH)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load module from {_VD_PATH}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+vd = _load()
 
 
 class NormalizeTests(unittest.TestCase):

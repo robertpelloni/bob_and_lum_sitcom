@@ -11,11 +11,18 @@ import pathlib
 import unittest
 
 _GG_PATH = pathlib.Path(__file__).resolve().parent.parent / "production" / "gemini_generate.py"
-_spec = importlib.util.spec_from_file_location("gemini_generate", _GG_PATH)
-if _spec is None or _spec.loader is None:  # explicit guard: no narrowing dependency
-    raise ImportError(f"cannot load module from {_GG_PATH}")
-gg = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gg)
+def _load():
+    # Function scope so the raise-guard narrows a LOCAL: module-level narrowing
+    # after a guard is where analyzers disagree, and we want zero ambiguity.
+    spec = importlib.util.spec_from_file_location("gemini_generate", _GG_PATH)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load module from {_GG_PATH}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+gg = _load()
 
 
 class ShotlistRoutingTests(unittest.TestCase):
