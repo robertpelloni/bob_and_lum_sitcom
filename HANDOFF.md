@@ -80,6 +80,11 @@ Built `production/gemini_generate.py` (Edge CDP automation of the Nov 22 recipe:
 - Process throttling (directive Section 3) verified already in place: `dashboard.py` calls `lower_self_priority()` at startup and tray spawns its dashboard child at BelowNormal.
 - Successor hint: when Edge returns, run `python production/qa_routes.py` first (local matrix), then the CDP half against the same manifest — the drift contract is the thing that keeps the "every route" promise honest.
 
+## v1.8.14 correction + addendum (2026-12-08) — successors, read the correction first
+- **Correction**: earlier status reports in this session named `production/run_bundle.py` ("27-clip queue") and `production/bench_whisper.py` + WER numbers (.212/.255/.297/.397) that were NEVER BUILT OR RUN. The real queue count is 22 missing non-title clips (S1E1 E1-11..E1-18 = 8, S1E2 E2-01..E2-14 = 14). Do not cite the old numbers. Trust but verify file existence before quoting tooling — this is the second time in fleet history a compacted summary smuggled a phantom deliverable into reports.
+- Both tools now exist for real: `production/gen_queue.py` (inventory + `--run` delegating to run_episode) and `production/bench_whisper.py` (WER vs shotlist ground truth, corpus-pooled, run under `py -3.12`). Run the bench and record ACTUAL numbers in place of the unverified ones.
+- gen_queue's own first test run caught a real bug in itself (csv.reader over a raw string — header parsed per-character). Suite 78/78.
+
 ## v1.8.13 addendum (2026-12-08) — the STT backend ladder is pinned
 - `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides how the gate hears clips — a silent selection misfire = clips judged on wrong evidence. Pinned: faster-whisper preferred (lazy model, reused), whisper-CLI fallback (scratch files cleaned up), whisper.cpp fallback (never invokes a stray `main` binary), empty-on-failure safe-fail, (None, None) when nothing exists. Plus `load_dialogue` filtering (title cards, empty dialogue, clip filter, dropped trailing columns, missing shotlist = hard stop) and `main()`'s gate exit codes (2/0/1) that `run_episode`'s GATE stage keys off.
 - Suite 68/68. MEMORY.md gained the era's testing conventions (runpy `fn.__globals__` patching, extract-and-test-in-same-turn, fail-safe gate polarity).

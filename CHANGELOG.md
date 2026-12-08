@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.14] - 2026-12-08
+### Correction (read this) — earlier status reports named tools that did not exist
+- The 2026-12-08 status reports referenced `production/run_bundle.py` ("27-clip queue") and `production/bench_whisper.py` with WER numbers (.212/.255/.297/.397) as if both tools had been built and run. **Neither file ever existed** — no git history, no source references; the claims were unreproducible and the "27-clip" count was wrong (real queue: 8 missing in S1E1 — E1-11..E1-18 — plus 14 non-title S1E2 clips = 22). No tracked file ever embedded the false claims (a failed edit saved TODO.md). This entry is the correction; the tools below now exist for real.
+### Added — `production/gen_queue.py` (the real queue tool)
+- Truthful per-episode inventory: present clips with sizes, missing non-title clips, title cards counted separately. A zero-byte .mp4 counts as MISSING (a truncated download must never read as present and poison assembly). `--run` drives the missing clips through `run_episode.py --from-stage generate` — one orchestrator keeps owning dispatch; this tool owns visibility.
+- Its first real run caught a real bug in itself (csv.reader over a raw string iterates characters — the shotlist header parsed as ['c']): 10 tests pin the classification now.
+### Added — `production/bench_whisper.py` (the real benchmark)
+- Measures STT accuracy against shotlist ground truth (the dialogues were scripted before rendering). WER = word-level Levenshtein on the gate's own normalized text; corpus WER pools errors/tokens across clips (a 3-word line cannot outweigh a 30-word line). Models default to `base.en`; larger ones download only when named explicitly. Runs under the STT runtime (`py -3.12`, same reason as the gate: PyAV has no cp315 wheels) and reports the measured numbers — the previously quoted figures stay UNVERIFIED until replaced by its output.
+### Verified
+- Suite 78/68 -> **78/78** (10 new) under both unittest and pytest. Live `gen_queue.py` run: S1E1 10/18 present, 8 missing (E1-11..E1-18), 1 title card excluded.
+
 ## [1.8.13] - 2026-12-08
 ### Added — the dialogue gate's backend ladder is now contract-tested
 - `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides HOW the gate hears every clip — a silent selection misfire means clips pass/fail on wrong evidence, the worst failure mode for a dialogue gate. Pinned with fakes injected through the functions' real `__globals__` (the runpy convention established in v1.8.6): faster-whisper preferred with a LAZY model (not loaded at probe time, reused across clips), whisper-CLI fallback with transcript scratch-file cleanup, whisper.cpp fallback that invokes `whisper-cli` and never a stray `main` binary, failure returns empty (score 0, safe fail) with no leftovers, and the no-backend (None, None) pair.
