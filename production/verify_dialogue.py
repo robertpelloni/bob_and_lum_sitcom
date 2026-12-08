@@ -31,6 +31,7 @@ Usage:
 import argparse
 import csv
 import difflib
+import importlib
 import io
 import pathlib
 import re
@@ -43,18 +44,39 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_THRESHOLD = 0.60   # 10s clips with one short line: real hits score >0.8
 
 
+# Word numerals (zero..ninety) + "hundred/thousand": dropped along with digit
+# tokens during normalization. See normalize() for why.
+_NUM_WORDS = {
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+    "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty",
+    "sixty", "seventy", "eighty", "ninety", "hundred", "thousand",
+}
+
+
 def normalize(text):
     """Lowercase, drop stage directions/brackets and punctuation, collapse space.
 
     Apostrophes are DELETED (lum's -> lums) while other punctuation becomes a
     space, so ASR variants ("lum's" / "lums") collide to one token. Speaker
-    labels are stripped along with punctuation: ASR without diarization never
-    emits "BOB:" prefixes, so keeping them would penalize every clip's recall.
+    LABELS ("BOB:", "LUM:", "AI VOICE:") are stripped with their colon before
+    anything else: ASR without diarization never emits them, so keeping the
+    words would penalize every clip's recall. A genuinely spoken "Bob" (no
+    colon) stays — that word is really in the audio.
+
+    Numeral tokens (digits and word numerals) are dropped from BOTH sides:
+    ASR renders "three forty seven" as "3 47", and no token mapping reconciles
+    compound numerals, so format variance is removed instead. Tradeoff: a
+    numeral spoken WRONG in a take is masked — this gate verifies wording and
+    delivery, not numeric accuracy.
     """
     text = re.sub(r"\[.*?\]|\(.*?\)", " ", text)     # stage directions never get spoken
+    text = re.sub(r"\b(bob|lum|ai\s+voice)\s*:", " ", text, flags=re.I)  # speaker labels
     text = text.lower().replace("'", "")
     text = re.sub(r"[^a-z0-9 ]+", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    toks = [t for t in re.sub(r"\s+", " ", text).strip().split()
+            if not t.isdigit() and t not in _NUM_WORDS]
+    return " ".join(toks)
 
 
 def score(expected, actual):
@@ -75,7 +97,10 @@ def score(expected, actual):
 def find_backend():
     """Return (name, callable(path)->str) for the first usable STT backend."""
     try:
-        from faster_whisper import WhisperModel  # noqa: PLC0415
+        # Dynamic import: faster-whisper only exists on the py -3.12 runtime
+        # (PyAV has no cp315 wheels), so static analysis on the default
+        # interpreter cannot resolve it — probing at runtime is the point.
+        WhisperModel = importlib.import_module("faster_whisper").WhisperModel
         model = {"m": None}
 
         def run_fw(path):
@@ -138,7 +163,7 @@ def main():
     a = ap.parse_args()
 
     backend, transcribe = find_backend()
-    if not backend:
+    if not backend or transcribe is None:
         print("NO SPEECH-TO-TEXT BACKEND INSTALLED (exit 2 = gate cannot run)")
         print("recommended: py -m pip install faster-whisper   # CPU wheels, ~small")
         print("alternatives: openai-whisper (CLI `whisper`), whisper.cpp, vosk")

@@ -14,9 +14,10 @@ _spec.loader.exec_module(vd)
 
 class NormalizeTests(unittest.TestCase):
     def test_stage_directions_are_stripped(self):
-        # Speaker labels are stripped with punctuation (ASR has no diarization)
+        # Speaker labels ("BOB:") are stripped with their colon: ASR has no
+        # diarization and never emits them, so they can't count against recall.
         self.assertEqual(vd.normalize("[Camera stays wide] BOB: Morning!"),
-                         "bob morning")
+                         "morning")
 
     def test_punctuation_and_case_collapse(self):
         # Apostrophes delete (so "lum's" == "lums"), other punctuation -> space
@@ -41,8 +42,15 @@ class ScoreTests(unittest.TestCase):
         s = vd.score("BOB: You want some coffee?", "LUM: The moon is a nightlight.")
         self.assertLess(s, 0.4)
 
+    def test_numerals_are_dropped_from_both_sides(self):
+        # ASR writes "3 47" where the script says "three forty seven" —
+        # numeral tokens vanish from BOTH sides so format can't distort the score.
+        self.assertEqual(vd.normalize("its three forty seven"), "its")
+        self.assertEqual(vd.score("BOB: Its three forty seven.", "its 3 47"), 1.0)
+
     def test_case_and_punctuation_do_not_matter(self):
-        self.assertEqual(vd.score("BOB: Morning.", "bob morning"), 1.0)
+        # Label-ful script against label-less ASR: both normalize to "morning"
+        self.assertEqual(vd.score("BOB: Morning.", "morning"), 1.0)
 
 
 class BackendProbeTests(unittest.TestCase):
