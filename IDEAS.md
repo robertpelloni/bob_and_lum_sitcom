@@ -33,3 +33,10 @@
 
 ## 4. Comic Book / Storyboard Previsualization
 - Convert Kling scene prompts into panel-by-panel comic / storyboard graphics using Flux or Midjourney for fast visual review before full video rendering.
+
+## 6. Aggressive next leaps (2026-12-07, post-v1.7.8 maintenance pass)
+- **Clip custody pipeline (kills the downloads gate for good)**: a tiny watched-folder agent that hashes and ingests any mp4 landing in Robert's Downloads matching the shot list naming, verifies duration/stream specs against `shotlist.csv`, and files it into `production/S1E1/` — so assembly never depends on a manual copy step. Alternatively: generate in a cloud browser whose downloads are capturable, and make that the default route.
+- **Provider-agnostic generation harness**: the shot list is already structured (`shotlist.csv`); wrap generation behind a small driver interface (Gemini today, Kling/other tomorrow) so a provider swap is a config change, with per-provider labelling enforced in metadata so the "never label non-Gemini output as Gemini" rule is machine-checked, not remembered.
+- **Automated assembly + boundary QC**: one command that concats title card + clips in shot-list order, then frame-checks every segment boundary and diffs durations against the CSV — the QC Robert currently does by eye.
+- **Caption-verification replay**: the E1-05/E1-09 caption ambiguities are on record; a sidecar tool that plays each clip with the verbatim dialogue overlay would make caption QA a 30-second check per clip instead of a judgement call.
+- **Speech-to-text acceptance gate**: transcribe each rendered clip locally and diff against the verbatim dialogue in the shot list; anything below a similarity threshold gets auto-flagged for regen. This is the single highest-value automation for the current phase.

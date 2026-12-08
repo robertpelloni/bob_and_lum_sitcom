@@ -29,6 +29,7 @@ No further dashboard or tray versions. Bug fixes only if the dashboard stops wor
 ## Phase 4: Audio Synthesis & Multimodal Rendering — THE ONLY ACTIVE PHASE
 
 Nothing in this phase has started. It needs owner choices and accounts (Kling, TTS provider), not more repo tooling.
+**2026-12-07:** the Gemini/Veo access window (active until Dec 3, 2026) has passed — video generation is gated on an owner provider decision (renew, or approve a labelled fallback generator). S1E1 clips E1-11..E1-18 and all of S1E2 remain ungenerated; assembly remains gated on clip files reaching the workspace (downloads gate).
 - [ ] Extract character voice samples from raw media transcripts (`transcribeme/*.mp4` / `IMG_*.MOV`).
 - [ ] Train/configure ElevenLabs or open-source voice models for Bob and Lum's distinctive Detroit cadence and vocal rhythm.
 - [ ] Synchronize synthetic voice tracks with Kling generated video shots.
