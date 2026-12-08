@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.12] - 2026-12-08
+### Added — exhaustive route-manifest sweeper (the local half of the dual-agent audit, automated)
+- `production/qa_routes.py`: builds the dashboard's route manifest from dashboard.py's own dispatch source at run time and probes every route — the audit's "do not sample pages" rule made mechanical. **Drift contract**: a route added to dashboard.py without a probe FAILS the sweep (exit 2, "UNCOVERED"); a probe whose route vanished reports STALE. Coverage cannot silently rot. Prints the Phase 5 PASS/WARN/FAIL coverage-matrix format so the Edge CDP and Muse.ai halves can add their columns alongside.
+- Safety gate per audit Phase 3: `/api/quit` is never called (listed SKIP, kill-switch), the two artifact-writing POST actions sit behind `--include-writes`, and the four read-only pipeline actions always run. Search/prompts/doc routes get edge-state probes (empty query, offset past end, unknown doc key, garbage source) — not just happy paths.
+- `tests/test_qa_routes.py` (7 tests): manifest == probed set both ways, UNCOVERED drift detected, STALE drift detected, parser refuses silent failure, full sweep green against a test-booted production `ThreadingServer`, kill-switch skipped and server survives, write actions skipped by default.
+### Verified
+- Live sweep against the production dashboard (:8765): **43 probes — 40 PASS, 0 FAIL, 3 SKIP (by design), zero route drift.** Suite 57/57 under both unittest and pytest.
+
 ## [1.8.11] - 2026-12-08
 ### Fixed — connection death no longer hangs the batch
 - `production/gemini_generate.py` `Page._read_loop`: when the CDP websocket dies (Edge crash mid-generation — exactly when it matters), every in-flight `cmd()` future used to await forever and the batch hung silently. The reader now fails those futures fast with "CDP connection lost mid-command" and clears the pending map. Found while writing transport tests; live-hang risk, not theoretical.
