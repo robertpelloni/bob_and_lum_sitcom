@@ -77,6 +77,8 @@ def load_plan(episode):
     """Read shotlist.csv into the ordered assembly plan (source of truth)."""
     ep_dir = REPO_ROOT / "production" / episode
     shotlist = ep_dir / "shotlist.csv"
+    if not shotlist.exists():
+        raise SystemExit(f"no shotlist at {shotlist} (episode {episode} not prepared)")
     rows = list(csv.reader(io.StringIO(shotlist.read_text(encoding="utf-8"))))
     hdr = rows[0]
     plan = []

@@ -36,5 +36,6 @@
 
 ## Production generation queue (2026-12-07 night)
 - [x] Build + prove `production/gemini_generate.py` (attach refs / tool select / send / download / auto-file all verified working).
+- [x] Episode-generic generation harness (`--episode S1E2`, v1.8.2) + assembler unit tests (14/14 green).
 - [x] Assembly + boundary QC automation (`production/assemble.py`, done v1.8.1: QC PASS (partial) on the 11 present segments).
 - [ ] Generate E1-11..E1-18 (8 clips) — BLOCKED: Edge Google session signed out mid-run. After Robert re-signs in: `python production/gemini_generate.py --batch 11-18`, then rebuild `assembled/` with the full 18 and run the boundary QC.
