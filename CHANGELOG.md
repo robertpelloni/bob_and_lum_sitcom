@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.3] - 2026-12-08
+### Added
+- `production/verify_dialogue.py`: the speech acceptance gate (delivers the remaining half of TODO's "Clip-quality verification harness"). Transcribes each clip with the best available local STT (faster-whisper preferred; whisper CLI / whisper.cpp / vosk fallbacks) and scores heard-vs-expected dialogue from `shotlist.csv` (60% token recall + 40% sequence ratio). Distinct exit codes: 0 pass / 1 mismatch / 2 no-backend. `tests/test_verify_dialogue.py` covers the normalizer and scoring (22/22 suite green after the tests caught two design flaws: apostrophe token-splitting and speaker-label recall penalty — ASR has no diarization, labels are stripped).
+### Verified — S1E1 dialogue acceptance PASSED
+- All 9 dialogue-bearing clips pass (E1-01 is visual-only): E1-02 0.70, E1-03 0.82, E1-04 0.97, E1-05 0.91, E1-06 0.87, E1-07 0.97, E1-08 0.80, E1-09 0.88, E1-10 0.93. The two caption-ambiguity clips (E1-05 pizza-order exchange, E1-09 "it's always listening") are heard correctly by the speech model.
+- Known scoring nit (not a content issue): numerals in expected text ("three forty seven") mismatch ASR numerals ("3 47"), which is why E1-02 scores lowest despite clean delivery.
+### Environment
+- faster-whisper 1.2.1 installed on Python 3.12 (`py -3.12`) with `av==14.2.0` pinned — PyAV 19.x removed the `metadata_errors` kwarg faster-whisper uses, and PyAV has no cp315 wheels (source build fails on Cython). Python 3.15 (the repo default `python`) cannot host faster-whisper; run the gate with `py -3.12 production/verify_dialogue.py`.
+
 ## [1.8.2] - 2026-12-08
 ### Added
 - `production/gemini_generate.py` is now episode-generic: `--episode S1E2` derives the shotlist, prompt tag, and clips dir from the episode folder (S1E2's 14-clip shotlist is ready to run the moment the auth window reopens).

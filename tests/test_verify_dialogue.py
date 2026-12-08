@@ -1,0 +1,59 @@
+"""Tests for production/verify_dialogue.py scoring and matching (pure logic)."""
+import importlib.util
+import pathlib
+import unittest
+
+# Loaded by explicit file path (production/ is a script dir, not a package) —
+# unambiguous for both runtime and static analysis.
+_VD_PATH = pathlib.Path(__file__).resolve().parent.parent / "production" / "verify_dialogue.py"
+_spec = importlib.util.spec_from_file_location("verify_dialogue", _VD_PATH)
+assert _spec is not None and _spec.loader is not None
+vd = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(vd)
+
+
+class NormalizeTests(unittest.TestCase):
+    def test_stage_directions_are_stripped(self):
+        # Speaker labels are stripped with punctuation (ASR has no diarization)
+        self.assertEqual(vd.normalize("[Camera stays wide] BOB: Morning!"),
+                         "bob morning")
+
+    def test_punctuation_and_case_collapse(self):
+        # Apostrophes delete (so "lum's" == "lums"), other punctuation -> space
+        self.assertEqual(vd.normalize("Lum's fine... really?  YES."),
+                         "lums fine really yes")
+
+
+class ScoreTests(unittest.TestCase):
+    def test_exact_match_scores_one(self):
+        self.assertEqual(vd.score("BOB: You want some coffee?", "BOB: You want some coffee?"), 1.0)
+
+    def test_empty_heard_scores_zero(self):
+        self.assertEqual(vd.score("BOB: Coffee?", "   "), 0.0)
+
+    def test_partial_delivery_lands_between(self):
+        s = vd.score("BOB: You want some coffee? It is not good coffee.",
+                     "you want some coffee")
+        self.assertGreater(s, 0.5)
+        self.assertLess(s, 1.0)
+
+    def test_wrong_line_scores_low(self):
+        s = vd.score("BOB: You want some coffee?", "LUM: The moon is a nightlight.")
+        self.assertLess(s, 0.4)
+
+    def test_case_and_punctuation_do_not_matter(self):
+        self.assertEqual(vd.score("BOB: Morning.", "bob morning"), 1.0)
+
+
+class BackendProbeTests(unittest.TestCase):
+    def test_find_backend_never_crashes(self):
+        """Probing returns a (name, callable) pair or (None, None) — never raises."""
+        name, fn = vd.find_backend()
+        if name is None:
+            self.assertIsNone(fn)
+        else:
+            self.assertTrue(callable(fn))
+
+
+if __name__ == "__main__":
+    unittest.main()
