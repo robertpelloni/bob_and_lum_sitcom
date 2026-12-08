@@ -52,8 +52,8 @@ def find_ffmpeg():
                                  capture_output=True, text=True, timeout=30).stdout
             if "libx264" in out:
                 return pathlib.Path(exe)
-        except Exception:
-            continue  # probe failed for this candidate (locked/missing binary); try the next
+        except Exception as e:  # locked/missing binary; try the next candidate
+            print(f"  (skipping {exe}: {e.__class__.__name__})")
     raise SystemExit("no ffmpeg with libx264 found (PATH build is stripped)")
 
 
