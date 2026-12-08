@@ -6,23 +6,18 @@ and nothing asserted they matched), and the CHANGELOG claimed the work landed.
 These tests pin the contract: clip IDs and paths must derive from the episode,
 never from a hardcoded "S1E1"/"E1-" constant.
 """
-import importlib.util
 import pathlib
+import runpy
+import types
 import unittest
 
 _GG_PATH = pathlib.Path(__file__).resolve().parent.parent / "production" / "gemini_generate.py"
-def _load():
-    # Function scope so the raise-guard narrows a LOCAL: module-level narrowing
-    # after a guard is where analyzers disagree, and we want zero ambiguity.
-    spec = importlib.util.spec_from_file_location("gemini_generate", _GG_PATH)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load module from {_GG_PATH}")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-gg = _load()
+# runpy loads the script with zero importlib typing surface (no ModuleSpec,
+# no Optional narrowing for any checker to disagree about). The returned dict
+# becomes a SimpleNamespace so attribute access stays identical to a module.
+# run_name "<run_path>" keeps the file's __main__ block from firing, same as
+# the exec_module form it replaces.
+gg = types.SimpleNamespace(**runpy.run_path(str(_GG_PATH)))
 
 
 class ShotlistRoutingTests(unittest.TestCase):

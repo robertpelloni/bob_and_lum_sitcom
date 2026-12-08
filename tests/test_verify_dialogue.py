@@ -1,23 +1,18 @@
 """Tests for production/verify_dialogue.py scoring and matching (pure logic)."""
-import importlib.util
 import pathlib
+import runpy
+import types
 import unittest
 
-# Loaded by explicit file path (production/ is a script dir, not a package) —
-# unambiguous for both runtime and static analysis.
+# Loaded from an explicit file path (production/ is a script dir, not a
+# package) via runpy — no importlib typing surface to dispute.
 _VD_PATH = pathlib.Path(__file__).resolve().parent.parent / "production" / "verify_dialogue.py"
-def _load():
-    # Function scope so the raise-guard narrows a LOCAL: module-level narrowing
-    # after a guard is where analyzers disagree, and we want zero ambiguity.
-    spec = importlib.util.spec_from_file_location("verify_dialogue", _VD_PATH)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load module from {_VD_PATH}")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-vd = _load()
+# runpy loads the script with zero importlib typing surface (no ModuleSpec,
+# no Optional narrowing for any checker to disagree about). The returned dict
+# becomes a SimpleNamespace so attribute access stays identical to a module.
+# run_name "<run_path>" keeps the file's __main__ block from firing, same as
+# the exec_module form it replaces.
+vd = types.SimpleNamespace(**runpy.run_path(str(_VD_PATH)))
 
 
 class NormalizeTests(unittest.TestCase):
@@ -57,7 +52,7 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(vd.score("BOB: Its three forty seven.", "its 3 47"), 1.0)
 
     def test_case_and_punctuation_do_not_matter(self):
-        # Label-ful script against label-less ASR: both normalize to "morning"
+        # Script with a speaker label against label-less ASR: both normalize to "morning"
         self.assertEqual(vd.score("BOB: Morning.", "morning"), 1.0)
 
 
