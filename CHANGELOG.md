@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.18] - 2026-12-08
+### Docs — governance files synced to the real current state (they had drifted)
+- `TODO.md`: the generation-queue blocker still claimed "CDP :9222 is down" — stale since v1.8.15. Rewritten with the confirmed root cause (provider-layer gate: verified submit, zero response, `Sign in` chrome + `app-upsell-banner`; Veo window / video tier), the true queue size (22 missing non-title clips), and the run command. Added the REAL benchmark result (corpus WER 0.000, base.en) and the two audit tools as completed items.
+- `ROADMAP.md` Phase 4: records the v1.8.x pipeline tooling as complete (orchestrator, live-validated harness, gate, assembler, queue, benchmark, both QA matrices) and generation as gated at the provider layer — not as unfinished engineering.
+- `DEPLOY.md`: new "Production Pipeline & QA Tooling" section — the ops manual now documents `gen_queue.py`, `bench_whisper.py`, `qa_routes.py`, `qa_cdp_sweep.py`, and the run_episode exit-code contract (0/2/1).
+### Tests
+- `test_qa_routes.LiveSweepTests` now shares ONE sweep across its assertions (each sweep spawns the read-only pipeline actions as real corpus subprocesses; three sweeps bought nothing). Suite 91/91.
+
 ## [1.8.17] - 2026-12-08
 ### Added — the Edge-CDP half of the dual-agent audit, as a tool
 - `production/qa_cdp_sweep.py`: drives the dashboard in a REAL Edge tab with the audit spec's telemetry listeners (Runtime/Log/Network/Page) attached **before** navigation, so page-load-time errors are captured too. Reports console errors/uncaught exceptions, failed requests and 4xx/5xx from the page's own fetches, and that all 8 dashboard sections render — the "Local Edge CDP" column of the Phase 5 coverage matrix. Same drift discipline as `qa_routes.py` (manifest parsed from dashboard.py's dispatch source; UNCOVERED/STALE fails the sweep). Safety gate unchanged: read-only GET probes, `/api/quit` never called.

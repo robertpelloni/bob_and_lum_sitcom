@@ -58,6 +58,11 @@ class LiveSweepTests(unittest.TestCase):
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.base = f"http://127.0.0.1:{cls.port}"
+        # ONE sweep shared by every assertion below: each sweep runs the four
+        # read-only pipeline actions as real corpus subprocesses (~seconds
+        # each), so three sweeps per class cost minutes of suite time for
+        # read-only results that cannot differ.
+        cls.results = QA.sweep(cls.base)
 
     @classmethod
     def tearDownClass(cls):
@@ -65,14 +70,14 @@ class LiveSweepTests(unittest.TestCase):
         cls.server.server_close()
 
     def test_full_sweep_has_no_failures(self):
-        results = QA.sweep(self.base)
+        results = self.results
         fails = [(v, n, d) for v, n, d in results if v == "FAIL"]
         self.assertEqual(fails, [], f"sweep failures: {fails}")
         # the sweep must actually cover the surface, not pass vacuously
         self.assertGreater(len(results), 15)
 
     def test_kill_switch_is_skipped_and_server_survives(self):
-        results = QA.sweep(self.base)
+        results = self.results
         quit_rows = [(v, n) for v, n, _ in results if n == f"POST {QA.KILL_SWITCH}"]
         self.assertEqual(quit_rows, [("SKIP", f"POST {QA.KILL_SWITCH}")])
         # and the server is still alive afterwards — quit was never fired
@@ -80,7 +85,7 @@ class LiveSweepTests(unittest.TestCase):
             self.assertEqual(r.status, 200)
 
     def test_write_actions_skipped_by_default(self):
-        results = QA.sweep(self.base)
+        results = self.results
         write_rows = {n: v for v, n, _ in results if "write" in n or n.split()[-1] in QA.WRITE_ACTIONS}
         for action in QA.WRITE_ACTIONS:
             self.assertEqual(write_rows.get(f"POST {action}"), "SKIP")

@@ -27,6 +27,9 @@ No further dashboard or tray versions. Bug fixes only if the dashboard stops wor
 - [x] Render screenplay markdown properly with Bob/Lum filters (v1.6.0).
 
 ## Phase 4: Audio Synthesis & Multimodal Rendering — THE ONLY ACTIVE PHASE
+- [x] Generation pipeline tooling COMPLETE (v1.8.x): `run_episode.py` orchestrator (PREFLIGHT->GENERATE->CLIP-QC->GATE->ASSEMBLE), `gemini_generate.py` live-validated harness (upload ladder + verified send + failure forensics), `verify_dialogue.py` gate (corpus WER 0.000 measured on the 9 existing dialogue clips), `assemble.py` boundary QC, `gen_queue.py` inventory/driver, `bench_whisper.py` benchmark, `qa_routes.py` + `qa_cdp_sweep.py` audit matrices. Suite 91+ tests.
+- [ ] Clip generation for the remaining 22 non-title clips — GATED at the provider layer (verified submit, zero response; Gemini video entitlement / Veo renewal needed). Everything downstream is ready to run unattended.
+- [ ] Audio synthesis (TTS ladder — see IDEAS.md #6) and the S2E1 production pass follow generation.
 
 Nothing in this phase has started. It needs owner choices and accounts (Kling, TTS provider), not more repo tooling.
 **2026-12-07:** the Gemini/Veo access window (active until Dec 3, 2026) has passed — video generation is gated on an owner provider decision (renew, or approve a labelled fallback generator).
