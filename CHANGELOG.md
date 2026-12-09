@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.22] - 2026-12-08
+### Tools — `production/tts_pass.py`: the Phase 4 audio pass, un-gated
+- Per-clip dialogue tracks rendered from the shotlist through `production/voice_map.json` (edge-tts, canon presets from the voice direction). **Live S1E1 run: 43/43 lines, zero failures** across E1-02..E1-18 — including the 8 clips still waiting on generation, so their dialogue audio is DONE ahead of the gate. Audible demo mix at `production/S1E1/demo/E1-03_mixed.mp4` (clip audio ducked 0.3 under clear dialogue).
+- Voice map ships with DEFAULTS (Guy=BOB, Brian=LUM, Andrew=AI VOICE) explicitly marked not-final: Robert's voice-lab pick becomes a one-file edit + re-run. Honest scope: sequential dialogue with fixed 0.35s gaps — not lip-sync, not the final mix (the assembler owns that).
+- Fail-visible per-line status (same discipline as the dialogue gate): a missing voice-map entry or a failed render is named per line and never silently shortens a character's speech.
+### Bugs the test-first pass caught (all pinned)
+- The speaker regex couldn't match "AI VOICE (cheerful smart-speaker voice):" (lowercase in the parenthetical) — speaker labels now allow lowercase while still requiring an uppercase start, lazy-stopping at the first colon.
+- `render_track` KeyErrors on bare voice-map entries — now tolerates missing rate/pitch with defaults.
+- Test seam cleanup used `setattr` on a dict (AttributeError poisoning a whole test class) — `dict.__setitem__` now.
+### Hardening (pi-lens blockers + lint)
+- Boundary reads (voice map JSON, shotlist open) wrapped with named, actionable errors; `json.JSONDecodeError` instead of broad `ValueError` in the parse path; non-numeric `duration_s` falls back to the 10s default instead of aborting the pass.
+### Tests
+- `tests/test_tts_pass.py`: 13 tests — speaker split (incl. AI VOICE parenthetical), voice-map validation (notes skipped, defaults applied, missing/invalid/entryless rejected), shotlist parsing (visual rows skipped, garbage duration fallback, missing-file error), render statuses (ok/error tolerance/missing-output/no-entry named).
+
 ## [1.8.21] - 2026-12-08
 ### Tools — `production/voice_lab.py`: decision-ready TTS voice samples
 - Renders candidate voices with CANON-DRIVEN presets straight from the shotlist voice direction (BOB: "fast Detroit-tinged, manic" -> +12%/+2Hz; LUM: "dry deadpan, low calm" -> -8%/-4Hz) reading real canon dialogue (E1-03/E1-10 for BOB, E1-02/E1-08 for LUM). One WAV per voice per character — the same voice read manic vs deadpan is the whole audition.

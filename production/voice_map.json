@@ -1,0 +1,6 @@
+{
+  "_note": "VOICE MAP — DEFAULTS, NOT FINAL. Robert picks the BOB/LUM voices from production/voice_lab/index.html (open creative call); swap the 'voice' values here and re-run tts_pass.py. Rate/pitch presets come from the shotlist voice canon (BOB: fast Detroit-tinged, manic / LUM: dry deadpan, low calm).",
+  "BOB": {"voice": "en-US-GuyNeural", "rate": "+12%", "pitch": "+2Hz"},
+  "LUM": {"voice": "en-US-BrianNeural", "rate": "-8%", "pitch": "-4Hz"},
+  "AI VOICE": {"voice": "en-US-AndrewNeural", "rate": "+0%", "pitch": "+0Hz"}
+}
