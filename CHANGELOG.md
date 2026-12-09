@@ -3,6 +3,16 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.26] - 2026-12-08
+### FIX (self-caught, measured) — demo mixes had DOUBLE DIALOGUE
+- Root cause: the generated clips ALREADY carry spoken dialogue (the STT bench recognized 184/184 tokens from their own audio — generation prompts bake in "characters speak the dialogue exactly as written"), and v1.8.22's `demo_mix` overlaid the TTS track on top. Measured proof: the E1-03 demo mix transcribed "This is my dinner. **This is my dinner.** That's a crime."
+- Fix: mix policy is now explicit (`mix_command`, pure + tested). **`replace` (new default)**: audio = the TTS track only — the chosen-voice treatment Robert's pick feeds. **`overlay`**: the old duck-and-stack, kept as an explicit option for repair accents, with the doubling documented in its help text. `--mix-mode` on the CLI.
+- Re-verified by STT after the fix: the E1-03 mix now transcribes "This is my dinner. That's a crime." exactly once. All 9 S1E1 mixes regenerated.
+- Record correction: the v1.8.23/1.8.24 notes called the demo mixes "watchable with dialogue" — they were double-dialogue. The mixes in `production/S1E1/demo/` are fixed as of this release.
+### Tests
+- `tests/test_tts_pass.py` +3 (18 total): mix-command contract per mode (replace maps only the TTS track; overlay keeps the ducked mix; unknown mode raises loudly).
+- Full suite: **127+3 passed**.
+
 ## [1.8.25] - 2026-12-08
 ### Safety staging — E1-01 re-render backup is pre-staged
 - `production/S1E1/clips_backup/E1-01_original_wrong-lum-2026-12-08.mp4` (4.9MB) copied BEFORE the future re-render, so the one command the unlock moment needs cannot lose the original. Placed deliberately outside `clips/`: qc_review's integrity glob and assemble's concat scans only see `clips/`, so the backup can never be mistaken for a real clip.

@@ -159,7 +159,7 @@ class MixAllTests(unittest.TestCase):
         self._calls = []
         g = TT["mix_all"].__globals__
         self._orig = g["demo_mix"]
-        g["demo_mix"] = lambda ep, cid, root: (
+        g["demo_mix"] = lambda ep, cid, root, mode="replace": (
             self._calls.append(cid) or Path(f"{cid}_mixed.mp4"))
         self.addCleanup(g.__setitem__, "demo_mix", self._orig)
 
@@ -189,7 +189,7 @@ class MixAllTests(unittest.TestCase):
             self._touch("clips", cid, ".mp4")
             self._touch("audio", cid, ".wav")
 
-        def boom(ep, cid, root):
+        def boom(ep, cid, root, mode="replace"):
             raise RuntimeError("ffmpeg died")
 
         g = TT["mix_all"].__globals__
@@ -197,6 +197,29 @@ class MixAllTests(unittest.TestCase):
         results = TT["mix_all"]("S9E9", root=Path(self._tmp.name))
         self.assertTrue(all(r["status"].startswith("error:") for r in results))
         self.assertEqual(len(results), 2, "one row per clip, none dropped")
+
+
+class MixCommandTests(unittest.TestCase):
+    """The measured double-dialogue fix: mix policy is explicit and pure."""
+
+    def test_replace_mode_maps_only_the_tts_track_as_audio(self):
+        cmd = TT["mix_command"](Path("c.mp4"), Path("t.wav"), Path("o.mp4"))
+        self.assertIn("[1:a]acopy[out]", cmd)
+        self.assertNotIn("amix", " ".join(cmd), "replace must not mix in clip audio")
+        self.assertEqual(cmd[-1], "-y")
+
+    def test_overlay_mode_keeps_the_ducked_clip_audio_mix(self):
+        cmd = TT["mix_command"](Path("c.mp4"), Path("t.wav"), Path("o.mp4"),
+                                mode="overlay")
+        joined = " ".join(cmd)
+        self.assertIn("amix=inputs=2", joined)
+        self.assertIn("volume=0.3", joined)
+
+    def test_unknown_mode_is_rejected_loudly(self):
+        with self.assertRaises(ValueError) as ctx:
+            TT["mix_command"](Path("c.mp4"), Path("t.wav"), Path("o.mp4"),
+                              mode="banana")
+        self.assertIn("banana", str(ctx.exception))
 
 
 if __name__ == "__main__":

@@ -211,11 +211,40 @@ def shutil_which_ffmpeg() -> str:
     return shutil.which("ffmpeg") or "ffmpeg"
 
 
-def demo_mix(episode: str, clip_id: str, root: Path = EPS_ROOT) -> Path:
-    """Overlay a clip's dialogue track on the clip: clip audio ducked, dialogue clear.
+def mix_command(clip: Path, track: Path, out: Path, mode: str = "replace") -> list:
+    """Build the ffmpeg mix command. Pure — tested without spawning anything.
 
-    Demo-level mix (ducked background + overlaid track) — the assembler owns
-    the final episode mix. Output: production/<EP>/demo/<clip_id>_mixed.mp4.
+    WHY MODES EXIST (measured, 2026-12-08): the generated clips already carry
+    spoken dialogue — the STT bench recognized 184/184 tokens from their own
+    audio — so overlaying the TTS track produced DOUBLE DIALOGUE (the E1-03
+    demo mix transcribed "This is my dinner. This is my dinner. That's a
+    crime."). The mix policy must therefore be explicit:
+
+      replace — audio is the TTS track ONLY. This is the "chosen TTS voices"
+                treatment Robert's voice pick feeds. Default.
+      overlay — ducked clip audio + TTS on top. Only correct when the clip's
+                own speech should stay (e.g. a repair accent over a bad
+                take). Doubles the speech on healthy clips — labeled loud.
+    """
+    if mode == "replace":
+        return [shutil_which_ffmpeg(), "-v", "quiet", "-i", str(clip),
+                "-i", str(track), "-filter_complex", "[1:a]acopy[out]",
+                "-map", "0:v", "-map", "[out]", "-c:v", "copy", str(out), "-y"]
+    if mode == "overlay":
+        # 0.3 keeps room tone audible — and the clip's SPEECH with it.
+        return [shutil_which_ffmpeg(), "-v", "quiet", "-i", str(clip),
+                "-i", str(track), "-filter_complex",
+                "[0:a]volume=0.3[bg];[bg][1:a]amix=inputs=2:duration=first:normalize=0[out]",
+                "-map", "0:v", "-map", "[out]", "-c:v", "copy", str(out), "-y"]
+    raise ValueError(f"unknown mix mode {mode!r} (use 'replace' or 'overlay')")
+
+
+def demo_mix(episode: str, clip_id: str, root: Path = EPS_ROOT,
+             mode: str = "replace") -> Path:
+    """Mix a clip's dialogue track over its video -> demo/<clip_id>_mixed.mp4.
+
+    Default mode is REPLACE (see mix_command for the measured why). The
+    assembler owns the final episode mix; this is the reviewable preview.
     """
     ep = root / episode
     clip = ep / "clips" / f"{clip_id}.mp4"
@@ -225,17 +254,11 @@ def demo_mix(episode: str, clip_id: str, root: Path = EPS_ROOT) -> Path:
     demo_dir = ep / "demo"
     demo_dir.mkdir(exist_ok=True)
     out = demo_dir / f"{clip_id}_mixed.mp4"
-    ffmpeg = shutil_which_ffmpeg()
-    # 0.3 keeps room tone audible under the talk without swallowing it.
-    cmd = [ffmpeg, "-v", "quiet", "-i", str(clip), "-i", str(track),
-           "-filter_complex",
-           "[0:a]volume=0.3[bg];[bg][1:a]amix=inputs=2:duration=first:normalize=0[out]",
-           "-map", "0:v", "-map", "[out]", "-c:v", "copy", str(out), "-y"]
-    subprocess.run(cmd, check=True)
+    subprocess.run(mix_command(clip, track, out, mode), check=True)
     return out
 
 
-def mix_all(episode: str, root: Path = EPS_ROOT) -> list:
+def mix_all(episode: str, root: Path = EPS_ROOT, mode: str = "replace") -> list:
     """Mix EVERY dialogue clip that has both the rendered clip and its track.
 
     This is the first watchable "sitcom feel" pass: E1-02..E1-10 with the cast
@@ -256,7 +279,7 @@ def mix_all(episode: str, root: Path = EPS_ROOT) -> list:
             results.append({"clip_id": cid, "status": "clip-pending"})
         else:
             try:
-                demo_mix(episode, cid, root)
+                demo_mix(episode, cid, root, mode)
                 results.append({"clip_id": cid, "status": "mixed"})
             except Exception as exc:  # noqa: BLE001 — record, don't sink the pass
                 results.append({"clip_id": cid, "status": f"error: {exc}"})
@@ -267,6 +290,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Render per-clip dialogue audio")
     ap.add_argument("--episode", required=True)
     ap.add_argument("--mix", help="clip id to also demo-mix, e.g. E1-03")
+    ap.add_argument("--mix-mode", choices=("replace", "overlay"),
+                    default="replace",
+                    help="replace (default): TTS audio only — the chosen-voice "
+                         "treatment. overlay: ducked clip audio + TTS — doubles "
+                         "the speech on clips that already talk (measured)")
     ap.add_argument("--mix-all", action="store_true",
                     help="MIX-ONLY: mix every clip that has both clip + dialogue "
                          "track, without re-rendering (a flaky re-render could "
@@ -294,10 +322,10 @@ def main(argv=None) -> int:
     else:
         total = ok = 1  # mix-only mode: synthesis already done in a prior run
     if args.mix:
-        out = demo_mix(args.episode, args.mix)
-        print(f"demo mix: {out}")
+        out = demo_mix(args.episode, args.mix, mode=args.mix_mode)
+        print(f"demo mix ({args.mix_mode}): {out}")
     if args.mix_all:
-        results = mix_all(args.episode)
+        results = mix_all(args.episode, mode=args.mix_mode)
         counts = {}
         for r in results:
             counts[r["status"]] = counts.get(r["status"], 0) + 1

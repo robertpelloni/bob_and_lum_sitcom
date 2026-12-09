@@ -125,6 +125,7 @@ Built `production/gemini_generate.py` (Edge CDP automation of the Nov 22 recipe:
 
 ### v1.8.23 (2026-12-08) — `tts_pass.py --mix-all`: the watchable dialogue pass
 - S1E1 live: 9 mixed clips (E1-02..E1-10) in `production/S1E1/demo/`, 8 clip-pending (E1-11..E1-18, dialogue done and waiting). `--mix-all` is MIX-ONLY on purpose (never re-renders — protects good tracks from flaky re-synthesis). Suite 127 passed in 29s.
+- v1.8.26 CORRECTION (measured): the generated clips already SPEAK their dialogue (184/184 tokens recognized from clip audio) — the v1.8.22 overlay mix stacked a second voice on top (double dialogue, STT-proven). `demo_mix` now defaults to `replace` (TTS-only audio); `overlay` remains explicit for repair accents. Never assume clip audio is room tone — it carries WER-0.000 speech.
 - Successor: the full episode's audio layer is staged. When generation unlocks: `gen_queue.py --run` for the 22 clips -> `tts_pass.py --episode S1E1` is already done (or re-render ONLY after Robert's voice pick) -> `tts_pass.py --mix-all` -> assemble. The voice pick only changes `production/voice_map.json`.- v1.8.24: same staging extended to **S1E2** (27/27 lines, BOB+LUM only). Series total: 70 dialogue lines staged. Successor: S1E2's mix-all is 13 clip-pending BY DESIGN (all E2 clips await generation) — that is the pairing contract working, not a failure.
 
 ## v1.8.13 addendum (2026-12-08) — the STT backend ladder is pinned
