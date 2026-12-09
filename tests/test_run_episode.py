@@ -106,7 +106,7 @@ class StageContractTests(unittest.TestCase):
         # from there under --audio tts and from clips/ otherwise.
         seen = {}
 
-        def fake_assemble(episode, clips_dir="clips"):
+        def fake_assemble(episode, clips_dir="clips", allow_partial=False):
             seen["clips_dir"] = clips_dir
             return 0
 

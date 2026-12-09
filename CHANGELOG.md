@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.30] - 2026-12-08
+### Rehearsal — the v1.8.28 audio wiring validated end-to-end (and what it surfaced)
+- Live run of `run_episode.py --episode S1E1 --audio tts --from-stage audio` exercised the full new path: render → mix → emit `clips_tts/` → verify (17/17 tracks PASS the gate) → assemble. **Deliverable: `production/S1E1/assembled/S1E1_partial_E1-00-E1-10-clips_tts.mp4` (103s) — the TTS-treated episode preview**, sitting beside the generated-speech build. Both treatments now coexist because of a naming fix below.
+- **Assemble output names now carry the audio treatment** (`..._E1-00-E1-10-clips_tts.mp4` vs `..._E1-00-E1-10.mp4`): without the suffix a tts run and a generated run clobbered each other (caught during rehearsal planning; the generated-speech partial is backed up under `assembled_backup/`).
+- **New `run_episode --allow-partial`** threads to the assemble stage. The production default still refuses partial episodes (correct: a full run must not ship half an episode); this flag exists for preview builds while generation is queued.
+- **QC data from the rehearsal (real, run this session)**: three TTS-treated segments run LONGER than the 10s clip contract — E1-08 11.77s (5 lines), E1-09 14.42s (4 lines), E1-10 12.82s (4 lines). Root cause: edge-tts pacing + inter-line gaps exceed the baked-in delivery's fit. Deliberately NOT truncated — speech integrity beats a strict duration; the QC names every over-run so they stay visible. Remedies (editorial, Robert's pick): a faster rate in `voice_map.json`, fewer/shorter gaps in `tts_pass.LINE_GAP_S`, or accept longer segments (the concat tolerates them; only the duration contract notices).
+- Test fix: the `assemble_stage` fake grew the `allow_partial` kwarg (a stale test caught it — the pattern holds).
+- 138/138 tests pass. Sign-in gates (Gemini entitlement, Muse.ai) probed again this cycle: unchanged.
+
 ## [1.8.29] - 2026-12-08
 ### Docs — governance files synced to the v1.8.x reality
 - `ROADMAP.md` Phase 4: the audio line claimed audio synthesis "follows generation" — stale. The audio layer is COMPLETE AHEAD OF GENERATION (voice lab, 70 staged dialogue lines, 30/30 gate-passed tracks, explicit mix policy, orchestrator wiring). Remaining on that line: Robert's voice pick + the generation-gated S1E2 production pass.

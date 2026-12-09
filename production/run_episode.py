@@ -148,11 +148,19 @@ def audio_stage(episode):
     return 0 if r.returncode == 0 else 1
 
 
-def assemble_stage(episode, clips_dir="clips"):
-    """Full assembly + boundary frames (refuses partial unless clips complete)."""
+def assemble_stage(episode, clips_dir="clips", allow_partial=False):
+    """Full assembly + boundary frames (refuses partial unless clips complete).
+
+    allow_partial exists for PREVIEW builds while generation is still queued:
+    the default refusal is the right production behavior (a full run must not
+    ship half an episode), but the TTS-treated partial preview is a legitimate
+    review artifact (v1.8.30 rehearsal).
+    """
     cmd = [PY, "production/assemble.py", "--episode", episode]
     if clips_dir != "clips":
         cmd += ["--clips-dir", clips_dir]
+    if allow_partial:
+        cmd += ["--allow-partial"]
     r = run(cmd)
     return 0 if r.returncode == 0 else 1
 
@@ -162,6 +170,10 @@ def main():
     ap.add_argument("--episode", default="S1E1")
     ap.add_argument("--skip-gate", action="store_true",
                     help="skip the dialogue gate (no STT available)")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="let the assemble stage build a partial episode "
+                         "(PREVIEW builds while generation is queued; the "
+                         "production default refuses partial)")
     ap.add_argument("--audio", choices=("generated", "tts"), default="generated",
                     help="audio treatment for the final assembly: 'generated' "
                          "(default) keeps the clips' baked-in speech; 'tts' "
@@ -192,7 +204,8 @@ def main():
             # was missing: this iteration fell through with the previous
             # stage's rc and printed "PIPELINE COMPLETE" without assembling.
             rc = assemble_stage(a.episode,
-                                clips_dir="clips_tts" if a.audio == "tts" else "clips")
+                                clips_dir="clips_tts" if a.audio == "tts" else "clips",
+                                allow_partial=a.allow_partial)
         if rc == 2:
             print(f"\nBLOCKED at {stage} — fix the environment and re-run "
                   f"(--from-stage {stage} resumes here).")

@@ -210,7 +210,11 @@ def main():
         return
 
     first, last = present[0]["id"], present[-1]["id"]
-    out = ep_dir / "assembled" / f"{a.episode}_{'partial' if missing else 'full'}_{first}-{last}.mp4"
+    # The audio treatment is part of the OUTPUT NAME: without it, a tts run
+    # and a generated run would clobber each other (caught in the v1.8.30
+    # rehearsal planning — the old partial had to be backed up by hand).
+    treatment = "" if a.clips_dir == "clips" else f"-{a.clips_dir}"
+    out = ep_dir / "assembled" / f"{a.episode}_{'partial' if missing else 'full'}_{first}-{last}{treatment}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
     build(a.episode, present, out)
     dur, oprobs = check_output(out, present, frames_dir=ep_dir / "assembled" / "seams")
