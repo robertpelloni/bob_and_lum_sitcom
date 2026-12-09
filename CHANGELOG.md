@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.25] - 2026-12-08
+### Safety staging — E1-01 re-render backup is pre-staged
+- `production/S1E1/clips_backup/E1-01_original_wrong-lum-2026-12-08.mp4` (4.9MB) copied BEFORE the future re-render, so the one command the unlock moment needs cannot lose the original. Placed deliberately outside `clips/`: qc_review's integrity glob and assemble's concat scans only see `clips/`, so the backup can never be mistaken for a real clip.
+- pi-lens flagged a "typo in a comment" in `tests/test_tts_pass.py`; a targeted sweep (30+ common misspellings, doubled words, full comment read) found nothing — recorded as a probable false positive rather than inventing a change.
+- Repo hygiene verified: local `main` only (remote archive/backup/jules branches remain the previously-triaged stale set with zero unique commits), tree clean.
+
 ## [1.8.24] - 2026-12-08
 ### Audio — the whole series' dialogue is staged
 - S1E2 dialogue pass: **27/27 lines rendered** (13 dialogue clips, BOB + LUM only — no voice-map gaps) into `production/S1E2/audio/`. `--mix-all` on S1E2 correctly reports **13 clip-pending**: every E2 clip awaits generation with its dialogue done and waiting.
