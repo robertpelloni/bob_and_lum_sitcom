@@ -222,5 +222,78 @@ class MixCommandTests(unittest.TestCase):
         self.assertIn("banana", str(ctx.exception))
 
 
+class VerifyTracksTests(unittest.TestCase):
+    """The staged TTS audio faces the SAME dialogue gate as generated clips."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="tt_verify_")
+        self.addCleanup(self._tmp.cleanup)
+        self.ep = Path(self._tmp.name) / "S9E9"
+        (self.ep / "audio").mkdir(parents=True)
+        (self.ep / "shotlist.csv").write_text(
+            "clip_id,dialogue,duration_s\n"
+            'E9-01,"BOB: This is my dinner.",10\n'
+            "E9-02,\"LUM: That's a crime.\",10\n"
+            'E9-03,"BOB: unsaid line",10\n',
+            encoding="utf-8")
+
+    def test_pass_fail_and_track_missing_are_explicit(self):
+        (self.ep / "audio" / "E9-01.wav").write_bytes(b"x")   # good transcript
+        (self.ep / "audio" / "E9-02.wav").write_bytes(b"x")   # garbled transcript
+
+        def backend(path):
+            return ("this is my dinner" if "E9-01" in path
+                    else "unintelligible static noise")
+
+        results = TT["verify_tracks"]("S9E9", root=Path(self._tmp.name),
+                                      backend=backend)
+        by_id = {r["clip_id"]: r for r in results}
+        self.assertEqual(by_id["E9-01"]["status"], "PASS")
+        self.assertEqual(by_id["E9-02"]["status"], "FAIL")
+        self.assertEqual(by_id["E9-03"]["status"], "track-missing")
+        self.assertGreater(by_id["E9-01"]["score"], by_id["E9-02"]["score"])
+
+    def test_backend_errors_are_recorded_not_raised(self):
+        (self.ep / "audio" / "E9-01.wav").write_bytes(b"x")
+
+        def boom(path):
+            raise RuntimeError("STT backend died")
+
+        results = TT["verify_tracks"]("S9E9", root=Path(self._tmp.name),
+                                      backend=boom)
+        self.assertTrue(r["status"].startswith("error:") for r in results)
+        self.assertEqual(results[0]["score"], None)
+
+    def test_expected_text_joins_all_speaker_lines(self):
+        (self.ep / "shotlist.csv").write_text(
+            "clip_id,dialogue,duration_s\n"
+            'E9-01,"BOB: one\nLUM: two",10\n', encoding="utf-8")
+        (self.ep / "audio" / "E9-01.wav").write_bytes(b"x")
+        seen = {}
+        def backend(path):
+            seen["x"] = True
+            return "one two"
+        results = TT["verify_tracks"]("S9E9", root=Path(self._tmp.name),
+                                      backend=backend)
+        self.assertEqual(results[0]["status"], "PASS",
+                         "both speaker lines must count as expected text")
+
+
+class VerifyModeSemanticsTests(unittest.TestCase):
+    def test_verify_mode_never_calls_the_synth_pass(self):
+        # First live --verify run re-rendered first and failed every line on
+        # the STT runtime (no edge_tts there). --verify is READ-ONLY.
+        calls = {"render": 0}
+        g = TT["main"].__globals__
+        orig = g["render_track"]
+        g["render_track"] = lambda *a, **k: calls.__setitem__("render", calls["render"] + 1)
+        self.addCleanup(g.__setitem__, "render_track", orig)
+        orig_verify = g["verify_tracks"]
+        g["verify_tracks"] = lambda *a, **k: []
+        self.addCleanup(g.__setitem__, "verify_tracks", orig_verify)
+        TT["main"](["--episode", "S9E9", "--verify"])
+        self.assertEqual(calls["render"], 0, "verify must not synthesize")
+
+
 if __name__ == "__main__":
     unittest.main()

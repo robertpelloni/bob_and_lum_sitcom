@@ -286,6 +286,58 @@ def mix_all(episode: str, root: Path = EPS_ROOT, mode: str = "replace") -> list:
     return results
 
 
+def _load_gate():
+    """Load verify_dialogue.py (the production dialogue gate) by path.
+
+    Path-import keeps ONE scoring implementation in the repo: this verify
+    must behave exactly like the gate run_episode enforces on generated
+    clips — same normalize(), same score(), same backend ladder.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "verify_dialogue", Path(__file__).resolve().parent / "verify_dialogue.py")
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load verify_dialogue.py from production/")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def verify_tracks(episode: str, root: Path = EPS_ROOT, backend=None,
+                  threshold: float | None = None) -> list:
+    """Run the DIALOGUE GATE over the staged TTS tracks.
+
+    Why: the TTS layer is only as good as it is intelligible. This scores
+    every audio/<clip>.wav against its shotlist dialogue with the exact gate
+    the generated clips face (verify_dialogue normalize/score/backend), so a
+    garbled edge-tts line fails HERE instead of at final review. Requires the
+    py -3.12 runtime (faster-whisper), same as verify_dialogue/bench_whisper.
+    """
+    gate = _load_gate()
+    if threshold is None:
+        threshold = gate.DEFAULT_THRESHOLD
+    if backend is None:
+        _, backend = gate.find_backend()
+    results = []
+    for row in clip_rows(episode, root):
+        cid = row["clip_id"]
+        track = root / episode / "audio" / f"{cid}.wav"
+        expected = " ".join(t for _, t in row["lines"])
+        if not track.exists():
+            results.append({"clip_id": cid, "score": None, "status": "track-missing"})
+            continue
+        try:
+            actual = backend(str(track))
+            score = gate.score(expected, actual)
+            results.append({"clip_id": cid, "score": round(score, 3),
+                            "status": "PASS" if score >= threshold else "FAIL",
+                            "transcript": actual})
+        except Exception as exc:  # noqa: BLE001 — record, don't sink the sweep
+            results.append({"clip_id": cid, "score": None,
+                            "status": f"error: {exc}"})
+    return results
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Render per-clip dialogue audio")
     ap.add_argument("--episode", required=True)
@@ -295,13 +347,25 @@ def main(argv=None) -> int:
                     help="replace (default): TTS audio only — the chosen-voice "
                          "treatment. overlay: ducked clip audio + TTS — doubles "
                          "the speech on clips that already talk (measured)")
+    ap.add_argument("--verify", action="store_true",
+                    help="READ-ONLY: run the dialogue gate over the staged TTS "
+                         "tracks. Needs the py -3.12 runtime (faster-whisper); "
+                         "RENDERING needs a python that has edge-tts (the "
+                         "default one) — no single runtime does both")
+    ap.add_argument("--threshold", type=float, default=None,  # gate default below
+                    help="verify threshold (default: the gate's own)")
     ap.add_argument("--mix-all", action="store_true",
                     help="MIX-ONLY: mix every clip that has both clip + dialogue "
                          "track, without re-rendering (a flaky re-render could "
                          "rebuild a good track missing a line)")
     args = ap.parse_args(argv)
 
-    if not args.mix_all:
+    # Rendering is the ONLY synthesizing action; --verify and --mix-all are
+    # read-only over existing artifacts. (First --verify run taught this: it
+    # re-rendered first and failed 43/43 lines on py -3.12, where faster-whisper
+    # lives but edge_tts does NOT — the dual-runtime split. The tracks survived
+    # only because a failed render skips rebuilding them.)
+    if not args.mix_all and not args.verify:
         vmap = load_voice_map()
         rows = clip_rows(args.episode)
         if not rows:
@@ -320,7 +384,7 @@ def main(argv=None) -> int:
                   f"{Path(result['track']).name if result['track'] else 'NO TRACK'}")
         print(f"tts_pass: {ok}/{total} lines rendered -> {out_dir}")
     else:
-        total = ok = 1  # mix-only mode: synthesis already done in a prior run
+        total = ok = 1  # read-only mode: synthesis already done in a prior run
     if args.mix:
         out = demo_mix(args.episode, args.mix, mode=args.mix_mode)
         print(f"demo mix ({args.mix_mode}): {out}")
@@ -332,6 +396,19 @@ def main(argv=None) -> int:
             if r["status"] != "mixed":
                 print(f"  ! {r['clip_id']}: {r['status']}")
         print(f"mix-all: {counts}")
+    if args.verify:
+        results = verify_tracks(args.episode, threshold=args.threshold)
+        fails = 0
+        for r in results:
+            mark = r["status"]
+            fails += mark == "FAIL"
+            line = f"{mark:15} {r['clip_id']:7} {str(r['score'] or '-'):>6}  "
+            if r.get("transcript"):
+                line += r["transcript"][:70]
+            print(line)
+        print(f"verify: {len(results) - fails}/{len(results)} tracks pass the gate")
+        if fails:
+            return 1
     return 0 if ok == total else 1
 
 

@@ -3,6 +3,16 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.27] - 2026-12-08
+### QA — the staged TTS audio now faces the production dialogue gate
+- New `tts_pass.py --verify` (READ-ONLY): scores every staged `audio/<clip>.wav` against its shotlist dialogue with verify_dialogue's OWN normalize/score/backend (path-loaded — one scoring implementation in the repo). A garbled edge-tts line fails here, not at final review.
+- Live sweep: **S1E1 17/17 PASS** (scores 0.947-1.0) and **S1E2 13/13 PASS** (0.917-1.0) — all 30 staged tracks clear the gate the generated clips must pass.
+### Bug the first live --verify run caught (pinned)
+- `--verify` re-rendered first and failed 43/43 lines on py -3.12: the DUAL-RUNTIME split is real — faster-whisper lives on py -3.12, edge-tts on the default Python, and no single runtime does both. Verify/mix are now read-only modes (only a bare run synthesizes), and the help text names the runtime matrix. The tracks survived the bad run only because a failed render skips rebuilding (the v1.8.23 protection earning its keep).
+### Tests
+- `tests/test_tts_pass.py` +4 (22 total): verify PASS/FAIL/track-missing rows, backend error tolerance, multi-speaker expected text, and the mode-semantics pin (verify never synthesizes).
+- Full suite: **134 passed**.
+
 ## [1.8.26] - 2026-12-08
 ### FIX (self-caught, measured) — demo mixes had DOUBLE DIALOGUE
 - Root cause: the generated clips ALREADY carry spoken dialogue (the STT bench recognized 184/184 tokens from their own audio — generation prompts bake in "characters speak the dialogue exactly as written"), and v1.8.22's `demo_mix` overlaid the TTS track on top. Measured proof: the E1-03 demo mix transcribed "This is my dinner. **This is my dinner.** That's a crime."
