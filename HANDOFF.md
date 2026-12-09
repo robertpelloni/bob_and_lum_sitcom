@@ -112,6 +112,11 @@ Built `production/gemini_generate.py` (Edge CDP automation of the Nov 22 recipe:
 - Perf reality (measured): frame extraction is thread-pooled but Windows Defender scans every ffmpeg.exe spawn, so a 10-clip sheet is ~3 min wall clock either way (serial 214s vs parallel 202s). Integrity-only mode is ~16s. Don't chase this further — it is a once-per-batch human aid, not a hot loop.
 - Tests: `tests/test_qc_review.py` (12) — every bad-media classification, the clips/ layout contract, slate band, and parallel row ordering.
 
+### v1.8.21 (2026-12-08) — `production/voice_lab.py`: decision-ready TTS samples
+- Renders candidate voices with canon presets from the shotlist voice direction (BOB fast/manic, LUM deadpan/low) over real canon dialogue. `production/voice_lab/index.html` is the listen-and-pick page; Robert's BOB/LUM voice pick is the open creative call that unblocks the Phase 4 TTS/mix pass.
+- Live result: 12/20 samples (Guy, Andrew, Brian, Christopher, Roger, Eric). Davis/Jason/Tony/Jacob are service-refused from this network (edge-tts close 1007) — visible error rows, not silent gaps. Do not "fix" those: it is the service refusing, not the tool.
+- TWO live-caught bugs, both pinned: (1) `--voices Davis` matched nothing (short-name filter); (2) **runpy.run_path returns a COPY of the namespace** — rebinding the returned dict does not reach `func.__globals__`, so tests were hermetically broken and wrote fake WAVs into the real samples dir. Patch `func.__globals__` always (recorded to fleet memory as a gotcha).
+
 ## v1.8.13 addendum (2026-12-08) — the STT backend ladder is pinned
 - `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides how the gate hears clips — a silent selection misfire = clips judged on wrong evidence. Pinned: faster-whisper preferred (lazy model, reused), whisper-CLI fallback (scratch files cleaned up), whisper.cpp fallback (never invokes a stray `main` binary), empty-on-failure safe-fail, (None, None) when nothing exists. Plus `load_dialogue` filtering (title cards, empty dialogue, clip filter, dropped trailing columns, missing shotlist = hard stop) and `main()`'s gate exit codes (2/0/1) that `run_episode`'s GATE stage keys off.
 - Suite 68/68. MEMORY.md gained the era's testing conventions (runpy `fn.__globals__` patching, extract-and-test-in-same-turn, fail-safe gate polarity).

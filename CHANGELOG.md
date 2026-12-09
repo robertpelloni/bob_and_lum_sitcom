@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.21] - 2026-12-08
+### Tools — `production/voice_lab.py`: decision-ready TTS voice samples
+- Renders candidate voices with CANON-DRIVEN presets straight from the shotlist voice direction (BOB: "fast Detroit-tinged, manic" -> +12%/+2Hz; LUM: "dry deadpan, low calm" -> -8%/-4Hz) reading real canon dialogue (E1-03/E1-10 for BOB, E1-02/E1-08 for LUM). One WAV per voice per character — the same voice read manic vs deadpan is the whole audition.
+- Live run: **12/20 samples** (Guy, Andrew, Brian, Christopher, Roger, Eric x 2 characters). Davis/Jason/Tony/Jacob are service-refused from this network (edge-tts close 1007 on turn.start, consistent across retries) — recorded as visible error rows in the manifest, alternates added so the shortlist stays full.
+- Listen-and-pick page `production/voice_lab/index.html` + `manifest.json`. Robert's voice pick is now a concrete open call.
+### Bugs the live run caught (each pinned by a test)
+- `--voices Davis` matched NOTHING (exit 2): the filter only knew full names. `pick_candidates`/`short_name` now accept short names, full names, and safe names, case-insensitively.
+- **Testing gotcha (also fixed, and recorded to fleet memory)**: `runpy.run_path` returns a COPY of the namespace — rebinding `VL["SAMPLES_DIR"]` never reached `render.__globals__`, so RenderTests wrote fake WAVs into the REAL samples dir and a "missing-output" test passed for the wrong reason. Tests now patch through `func.__globals__` (the repo's true convention).
+### Tests
+- `tests/test_voice_lab.py`: 8 tests — render plan (voice x character with canon presets), short-name filter (the exit-2 bug), filename safety, per-row error tolerance, missing-output detection, HTML packaging with both canon notes.
+
 ## [1.8.20] - 2026-12-08
 ### Docs — successor-facing records caught up
 - `HANDOFF.md`: v1.8.19 block added (qc_review tool, the two live-caught layout/band bugs, the Defender-scans-ffmpeg perf reality, test inventory) so a successor model has the full v1.8.17-v1.8.19 arc.

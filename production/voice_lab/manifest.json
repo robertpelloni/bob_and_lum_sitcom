@@ -1,0 +1,258 @@
+{
+  "canon": {
+    "BOB": "fast Detroit-tinged voice, manic energy (shotlist canon)",
+    "LUM": "dry deadpan delivery, low calm voice (shotlist canon)"
+  },
+  "presets": {
+    "BOB": {
+      "rate": "+12%",
+      "pitch": "+2Hz"
+    },
+    "LUM": {
+      "rate": "-8%",
+      "pitch": "-4Hz"
+    }
+  },
+  "samples": [
+    {
+      "voice": "en-US-GuyNeural",
+      "character": "BOB",
+      "file": "en-us-guyneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-GuyNeural",
+      "character": "LUM",
+      "file": "en-us-guyneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-DavisNeural",
+      "character": "BOB",
+      "file": "en-us-davisneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    },
+    {
+      "voice": "en-US-DavisNeural",
+      "character": "LUM",
+      "file": "en-us-davisneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    },
+    {
+      "voice": "en-US-JasonNeural",
+      "character": "BOB",
+      "file": "en-us-jasonneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    },
+    {
+      "voice": "en-US-JasonNeural",
+      "character": "LUM",
+      "file": "en-us-jasonneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    },
+    {
+      "voice": "en-US-TonyNeural",
+      "character": "BOB",
+      "file": "en-us-tonyneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    },
+    {
+      "voice": "en-US-TonyNeural",
+      "character": "LUM",
+      "file": "en-us-tonyneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    },
+    {
+      "voice": "en-US-AndrewNeural",
+      "character": "BOB",
+      "file": "en-us-andrewneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-AndrewNeural",
+      "character": "LUM",
+      "file": "en-us-andrewneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-BrianNeural",
+      "character": "BOB",
+      "file": "en-us-brianneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-BrianNeural",
+      "character": "LUM",
+      "file": "en-us-brianneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-ChristopherNeural",
+      "character": "BOB",
+      "file": "en-us-christopherneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-ChristopherNeural",
+      "character": "LUM",
+      "file": "en-us-christopherneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-RogerNeural",
+      "character": "BOB",
+      "file": "en-us-rogerneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-RogerNeural",
+      "character": "LUM",
+      "file": "en-us-rogerneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-EricNeural",
+      "character": "BOB",
+      "file": "en-us-ericneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-EricNeural",
+      "character": "LUM",
+      "file": "en-us-ericneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "ok"
+    },
+    {
+      "voice": "en-US-JacobNeural",
+      "character": "BOB",
+      "file": "en-us-jacobneural__bob.wav",
+      "rate": "+12%",
+      "pitch": "+2Hz",
+      "lines": [
+        "This is my dinner.",
+        "That's not a bug. That's a heartbeat."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    },
+    {
+      "voice": "en-US-JacobNeural",
+      "character": "LUM",
+      "file": "en-us-jacobneural__lum.wav",
+      "rate": "-8%",
+      "pitch": "-4Hz",
+      "lines": [
+        "That's worse. That's the official wrong answer.",
+        "The pizza is the credits."
+      ],
+      "status": "error: The service closed the connection before sending any audio (close code 1007, received: turn.start). This is usually a temporary problem with the voice on the service side, or rate limiting or blocking of your IP address; try again later, or use a different voice or network. See https://github.com/rany2/edge-tts/blob/master/TROUBLESHOOTING.md"
+    }
+  ]
+}
