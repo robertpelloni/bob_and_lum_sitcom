@@ -78,9 +78,9 @@ def ffprobe(exe, path):
     return dur, v.get("width", 0), v.get("height", 0), has_audio
 
 
-def load_plan(episode):
+def load_plan(episode, clips_dir="clips", ep_dir=None):
     """Read shotlist.csv into the ordered assembly plan (source of truth)."""
-    ep_dir = REPO_ROOT / "production" / episode
+    ep_dir = pathlib.Path(ep_dir) if ep_dir else REPO_ROOT / "production" / episode
     shotlist = ep_dir / "shotlist.csv"
     if not shotlist.exists():
         raise SystemExit(f"no shotlist at {shotlist} (episode {episode} not prepared)")
@@ -95,7 +95,7 @@ def load_plan(episode):
         if clip_id.endswith("-00") or d["kind"] == "title card":
             src = ep_dir / "title-card.mp4"
         else:
-            src = ep_dir / "clips" / f"{clip_id}.mp4"
+            src = ep_dir / clips_dir / f"{clip_id}.mp4"
         try:
             expected_s = float(d["duration_s"] or 10)
         except (TypeError, ValueError):
@@ -185,13 +185,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--episode", default="S1E1")
     ap.add_argument("--check", action="store_true", help="QC only, no encode")
+    ap.add_argument("--clips-dir", default="clips",
+                    help="clip source dir under the episode dir (default: clips; "
+                         "clips_tts for the TTS voice treatment — v1.8.28)")
     ap.add_argument("--allow-partial", action="store_true",
                     help="assemble whatever clips exist (missing ones are reported, not fatal)")
     a = ap.parse_args()
     FFMPEG = find_ffmpeg()
     print(f"ffmpeg: {FFMPEG}")
 
-    ep_dir, plan = load_plan(a.episode)
+    ep_dir, plan = load_plan(a.episode, clips_dir=a.clips_dir)
     present, problems = check_inputs(plan)
     missing = [i["id"] for i in plan if i not in present]
     print(f"plan: {len(plan)} segments, {len(present)} present, missing: {missing or 'none'}")

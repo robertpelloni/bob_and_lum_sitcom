@@ -159,8 +159,8 @@ class MixAllTests(unittest.TestCase):
         self._calls = []
         g = TT["mix_all"].__globals__
         self._orig = g["demo_mix"]
-        g["demo_mix"] = lambda ep, cid, root, mode="replace": (
-            self._calls.append(cid) or Path(f"{cid}_mixed.mp4"))
+        g["demo_mix"] = lambda ep, cid, root, mode="replace", out=None: (
+            self._calls.append(cid) or (out or Path(f"{cid}_mixed.mp4")))
         self.addCleanup(g.__setitem__, "demo_mix", self._orig)
 
     def _shotlist(self, ids):
@@ -189,7 +189,7 @@ class MixAllTests(unittest.TestCase):
             self._touch("clips", cid, ".mp4")
             self._touch("audio", cid, ".wav")
 
-        def boom(ep, cid, root, mode="replace"):
+        def boom(ep, cid, root, mode="replace", out=None):
             raise RuntimeError("ffmpeg died")
 
         g = TT["mix_all"].__globals__
@@ -293,6 +293,40 @@ class VerifyModeSemanticsTests(unittest.TestCase):
         self.addCleanup(g.__setitem__, "verify_tracks", orig_verify)
         TT["main"](["--episode", "S9E9", "--verify"])
         self.assertEqual(calls["render"], 0, "verify must not synthesize")
+
+
+class EmitMixedTests(unittest.TestCase):
+    """Assembly-ready naming: emit_dir writes <clip_id>.mp4, not _mixed names."""
+
+    def test_emit_dir_writes_clean_names_for_the_assembler(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="tt_emit_")
+        self.addCleanup(self._tmp.cleanup)
+        ep = Path(self._tmp.name) / "S9E9"
+        (ep / "clips").mkdir(parents=True)
+        (ep / "audio").mkdir()
+        (ep / "clips" / "E9-01.mp4").write_bytes(b"x")
+        (ep / "audio" / "E9-01.wav").write_bytes(b"x")
+        (ep / "shotlist.csv").write_text(
+            "clip_id,dialogue,duration_s\nE9-01,\"BOB: hi\",10\n", encoding="utf-8")
+
+        written = {}
+        g = TT["mix_all"].__globals__
+        orig = g["demo_mix"]
+        def fake_mix(ep_name, cid, root, mode="replace", out=None):
+            target = out or (Path(self._tmp.name) / "S9E9" / "demo" / f"{cid}_mixed.mp4")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"mp4")
+            written[cid] = target
+            return target
+        g["demo_mix"] = fake_mix
+        self.addCleanup(g.__setitem__, "demo_mix", orig)
+
+        results = TT["mix_all"]("S9E9", root=Path(self._tmp.name),
+                                emit_dir="clips_tts")
+        self.assertEqual(results[0]["status"], "mixed")
+        self.assertEqual(written["E9-01"],
+                         Path(self._tmp.name) / "S9E9" / "clips_tts" / "E9-01.mp4")
+        self.assertTrue(written["E9-01"].exists())
 
 
 if __name__ == "__main__":

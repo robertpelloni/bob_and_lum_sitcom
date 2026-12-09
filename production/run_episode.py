@@ -36,7 +36,7 @@ PY = sys.executable
 STT_PY = "py"          # faster-whisper lives on py -3.12 (PyAV has no cp315 wheels)
 STT_ARGS = ["-3.12"]
 
-STAGES = ["preflight", "generate", "clip-qc", "gate", "assemble"]
+STAGES = ["preflight", "generate", "clip-qc", "gate", "audio", "assemble"]
 
 
 def run(cmd, **kw):
@@ -128,9 +128,32 @@ def gate(episode):
     return 0 if r.returncode == 0 else 1
 
 
-def assemble_stage(episode):
+def audio_stage(episode):
+    """TTS voice treatment: render -> emit assembly-ready mixes -> gate them.
+
+    The dual-runtime split makes each sub-step pick its own interpreter:
+    synthesis needs edge-tts (PY = default python), verification needs
+    faster-whisper (STT_PY = py -3.12). Emits production/<EP>/clips_tts/ with
+    clean <clip_id>.mp4 names so assemble can consume them via --clips-dir.
+    """
+    r = run([PY, "production/tts_pass.py", "--episode", episode])
+    if r.returncode != 0:
+        return 1
+    r = run([PY, "production/tts_pass.py", "--episode", episode, "--mix-all",
+             "--emit-mixed", "clips_tts"])
+    if r.returncode != 0:
+        return 1
+    r = run([STT_PY, *STT_ARGS, "production/tts_pass.py", "--episode", episode,
+             "--verify"])
+    return 0 if r.returncode == 0 else 1
+
+
+def assemble_stage(episode, clips_dir="clips"):
     """Full assembly + boundary frames (refuses partial unless clips complete)."""
-    r = run([PY, "production/assemble.py", "--episode", episode])
+    cmd = [PY, "production/assemble.py", "--episode", episode]
+    if clips_dir != "clips":
+        cmd += ["--clips-dir", clips_dir]
+    r = run(cmd)
     return 0 if r.returncode == 0 else 1
 
 
@@ -139,6 +162,11 @@ def main():
     ap.add_argument("--episode", default="S1E1")
     ap.add_argument("--skip-gate", action="store_true",
                     help="skip the dialogue gate (no STT available)")
+    ap.add_argument("--audio", choices=("generated", "tts"), default="generated",
+                    help="audio treatment for the final assembly: 'generated' "
+                         "(default) keeps the clips' baked-in speech; 'tts' "
+                         "runs the voice-map treatment (render -> mix -> gate) "
+                         "and assembles from clips_tts/")
     ap.add_argument("--from-stage", choices=STAGES, default="preflight",
                     help="resume from a stage (earlier stages assumed done)")
     a = ap.parse_args()
@@ -156,10 +184,15 @@ def main():
             rc = clip_qc(a.episode)
         elif stage == "gate" and not a.skip_gate:
             rc = gate(a.episode)
+        elif stage == "audio":
+            # Explicit skip (never a fall-through): the 'generated' treatment
+            # keeps the clips' baked-in speech and does no synthesis.
+            rc = audio_stage(a.episode) if a.audio == "tts" else 0
         elif stage == "assemble":
             # was missing: this iteration fell through with the previous
             # stage's rc and printed "PIPELINE COMPLETE" without assembling.
-            rc = assemble_stage(a.episode)
+            rc = assemble_stage(a.episode,
+                                clips_dir="clips_tts" if a.audio == "tts" else "clips")
         if rc == 2:
             print(f"\nBLOCKED at {stage} — fix the environment and re-run "
                   f"(--from-stage {stage} resumes here).")

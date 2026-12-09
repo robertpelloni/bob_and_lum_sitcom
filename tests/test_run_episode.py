@@ -51,14 +51,24 @@ class StageDispatchTests(unittest.TestCase):
                  "generate": fake_stage(calls, "generate", rc),
                  "clip_qc": fake_stage(calls, "clip-qc", rc),
                  "gate": fake_stage(calls, "gate", rc),
+                 "audio_stage": fake_stage(calls, "audio", rc),
                  "assemble_stage": fake_stage(calls, "assemble", rc),
              }):
             return re.main()
 
     def test_every_stage_dispatches_in_order(self):
         calls = []
-        self.assertEqual(self._run_main(["--episode", "S1E1"], calls), 0)
+        self.assertEqual(
+            self._run_main(["--episode", "S1E1", "--audio", "tts"], calls), 0)
         self.assertEqual(calls, re.STAGES)  # no stage may be silently skipped
+
+    def test_generated_audio_skips_the_audio_stage_explicitly(self):
+        # The 'generated' treatment keeps the clips' baked-in speech: the
+        # audio stage must NOT dispatch (and must not fall through either).
+        calls = []
+        self.assertEqual(self._run_main(["--episode", "S1E1"], calls), 0)
+        self.assertEqual(calls, ["preflight", "generate", "clip-qc", "gate",
+                                 "assemble"])
 
     def test_assemble_is_not_a_fallthrough_noop(self):
         # The pinned bug: without a dispatch branch, the loop ran to
@@ -69,8 +79,9 @@ class StageDispatchTests(unittest.TestCase):
 
     def test_from_stage_resumes_at_the_named_stage(self):
         calls = []
-        self._run_main(["--episode", "S1E1", "--from-stage", "clip-qc"], calls)
-        self.assertEqual(calls, ["clip-qc", "gate", "assemble"])
+        self._run_main(["--episode", "S1E1", "--from-stage", "clip-qc",
+                        "--audio", "tts"], calls)
+        self.assertEqual(calls, ["clip-qc", "gate", "audio", "assemble"])
 
     def test_blocked_stage_returns_two(self):
         self.assertEqual(self._run_main(["--episode", "S1E1"], [], rc=2), 2)
@@ -85,9 +96,33 @@ class StageDispatchTests(unittest.TestCase):
 
 
 class StageContractTests(unittest.TestCase):
-    def test_stages_are_the_documented_five(self):
+    def test_stages_are_the_documented_six(self):
         self.assertEqual(re.STAGES,
-                         ["preflight", "generate", "clip-qc", "gate", "assemble"])
+                         ["preflight", "generate", "clip-qc", "gate", "audio",
+                          "assemble"])
+
+    def test_tts_audio_routes_assembly_to_clips_tts(self):
+        # The voice treatment emits clips_tts/<id>.mp4 — assemble must read
+        # from there under --audio tts and from clips/ otherwise.
+        seen = {}
+
+        def fake_assemble(episode, clips_dir="clips"):
+            seen["clips_dir"] = clips_dir
+            return 0
+
+        with mock.patch.object(sys, "argv",
+                               ["run_episode.py", "--episode", "S1E1",
+                                "--audio", "tts", "--from-stage", "assemble"]), \
+             mock.patch.dict(GLOB, {"assemble_stage": fake_assemble}):
+            self.assertEqual(re.main(), 0)
+        self.assertEqual(seen["clips_dir"], "clips_tts")
+
+        with mock.patch.object(sys, "argv",
+                               ["run_episode.py", "--episode", "S1E1",
+                                "--from-stage", "assemble"]), \
+             mock.patch.dict(GLOB, {"assemble_stage": fake_assemble}):
+            self.assertEqual(re.main(), 0)
+        self.assertEqual(seen["clips_dir"], "clips")
 
     def test_generate_only_touches_missing_clips(self):
         # Idempotence contract: existing clip files are never regenerated.
@@ -135,6 +170,41 @@ class StageContractTests(unittest.TestCase):
                 self.assertEqual(re.generate("S9E9"), 0)
             self.assertEqual(len(spawned), 1)
             self.assertIn("E9-02", spawned[0])
+
+
+class AssembleClipsDirTests(unittest.TestCase):
+    def test_load_plan_reads_sources_from_the_named_clips_dir(self):
+        import tempfile
+        import types as _types
+        asm = _types.SimpleNamespace(**runpy.run_path(
+            str(RE_PATH.parent / "assemble.py")))
+        with tempfile.TemporaryDirectory(prefix="asm_dir_") as td:
+            ep = pathlib.Path(td) / "S9E9"
+            (ep / "clips").mkdir(parents=True)
+            (ep / "clips_tts").mkdir()
+            (ep / "shotlist.csv").write_text(
+                "clip_id,kind,duration_s,file\n"
+                "E9-01,dialogue,10,E9-01.mp4\n", encoding="utf-8")
+            _, plan_tts = asm.load_plan("S9E9", clips_dir="clips_tts",
+                                        ep_dir=ep)
+            _, plan_default = asm.load_plan("S9E9", ep_dir=ep)
+        def srcs(plan):
+            out = []
+            def walk(node):
+                if isinstance(node, dict):
+                    if "src" in node:
+                        out.append(str(node["src"]))
+                    for v in node.values():
+                        walk(v)
+                elif isinstance(node, list):
+                    for v in node:
+                        walk(v)
+            walk(plan)
+            return out
+        self.assertTrue(any("clips_tts" in p for p in srcs(plan_tts)),
+                        "clips_tts must be the source dir when named")
+        self.assertTrue(all("clips_tts" not in p for p in srcs(plan_default)),
+                        "default plan must stay on clips/")
 
 
 if __name__ == "__main__":

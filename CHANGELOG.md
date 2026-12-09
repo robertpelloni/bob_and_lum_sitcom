@@ -3,6 +3,16 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.28] - 2026-12-08
+### Pipeline — the audio layer is wired into the orchestrator (the unlock moment is one command)
+- `run_episode.py` gains an **`audio` stage** (between gate and assemble) and an **`--audio {generated,tts}`** flag. Default `generated` keeps the clips' baked-in speech and skips synthesis entirely (behavior identical to v1.8.27). `tts` runs the full voice-map treatment: render (edge-tts on the default python) -> mix -> emit assembly-ready clips -> gate them (faster-whisper on py -3.12) — each sub-step on the runtime that owns it.
+- `tts_pass.py --emit-mixed clips_tts`: mix-all now writes clean `<clip_id>.mp4` names for the assembler (preview `demo/<clip>_mixed.mp4` naming stays for the human-review path).
+- `assemble.py --clips-dir` (default `clips`): assembly can consume `clips_tts/` under the tts treatment. `load_plan` also takes an `ep_dir` override (test seam; default path behavior unchanged).
+- Full command story when generation unlocks: `gen_queue.py --run`, then `run_episode.py --episode S1E1 --audio tts` (or leave `generated` and keep the verified baked-in speech) — Robert's voice pick and treatment choice are now FLAG decisions, not code changes.
+### Tests
+- run_episode stage contract updated to the documented six stages; new pins: generated-audio skips the audio stage explicitly (no fall-through), tts routes assembly to clips_tts/ (and generated to clips/), resume order includes audio under tts. tts_pass: emit_dir clean-name contract. assemble: clips_dir threading + ep_dir seam. 35 tests across the two touched suites.
+- Full suite: **138 passed**.
+
 ## [1.8.27] - 2026-12-08
 ### QA — the staged TTS audio now faces the production dialogue gate
 - New `tts_pass.py --verify` (READ-ONLY): scores every staged `audio/<clip>.wav` against its shotlist dialogue with verify_dialogue's OWN normalize/score/backend (path-loaded — one scoring implementation in the repo). A garbled edge-tts line fails here, not at final review.

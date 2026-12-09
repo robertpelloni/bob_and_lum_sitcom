@@ -240,7 +240,7 @@ def mix_command(clip: Path, track: Path, out: Path, mode: str = "replace") -> li
 
 
 def demo_mix(episode: str, clip_id: str, root: Path = EPS_ROOT,
-             mode: str = "replace") -> Path:
+             mode: str = "replace", out: Path | None = None) -> Path:
     """Mix a clip's dialogue track over its video -> demo/<clip_id>_mixed.mp4.
 
     Default mode is REPLACE (see mix_command for the measured why). The
@@ -251,14 +251,21 @@ def demo_mix(episode: str, clip_id: str, root: Path = EPS_ROOT,
     track = ep / "audio" / f"{clip_id}.wav"
     if not clip.exists() or not track.exists():
         raise FileNotFoundError(f"need both {clip.name} and its dialogue track")
-    demo_dir = ep / "demo"
-    demo_dir.mkdir(exist_ok=True)
-    out = demo_dir / f"{clip_id}_mixed.mp4"
+    if out is None:
+        # Preview naming: the human-review path. emit_dir callers pass a
+        # clean <clip_id>.mp4 name so the assembler can consume the file
+        # without renaming (the v1.8.28 pipeline wiring).
+        demo_dir = ep / "demo"
+        demo_dir.mkdir(exist_ok=True)
+        out = demo_dir / f"{clip_id}_mixed.mp4"
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(mix_command(clip, track, out, mode), check=True)
     return out
 
 
-def mix_all(episode: str, root: Path = EPS_ROOT, mode: str = "replace") -> list:
+def mix_all(episode: str, root: Path = EPS_ROOT, mode: str = "replace",
+            emit_dir: str | Path | None = None) -> list:
     """Mix EVERY dialogue clip that has both the rendered clip and its track.
 
     This is the first watchable "sitcom feel" pass: E1-02..E1-10 with the cast
@@ -279,7 +286,8 @@ def mix_all(episode: str, root: Path = EPS_ROOT, mode: str = "replace") -> list:
             results.append({"clip_id": cid, "status": "clip-pending"})
         else:
             try:
-                demo_mix(episode, cid, root, mode)
+                out = (ep / str(emit_dir) / f"{cid}.mp4") if emit_dir else None
+                demo_mix(episode, cid, root, mode, out=out)
                 results.append({"clip_id": cid, "status": "mixed"})
             except Exception as exc:  # noqa: BLE001 — record, don't sink the pass
                 results.append({"clip_id": cid, "status": f"error: {exc}"})
@@ -354,6 +362,10 @@ def main(argv=None) -> int:
                          "default one) — no single runtime does both")
     ap.add_argument("--threshold", type=float, default=None,  # gate default below
                     help="verify threshold (default: the gate's own)")
+    ap.add_argument("--emit-mixed",
+                    help="with --mix-all: write assembly-ready <clip_id>.mp4 "
+                         "into production/<EP>/<DIR>/ (e.g. clips_tts) instead "
+                         "of the demo/ preview names")
     ap.add_argument("--mix-all", action="store_true",
                     help="MIX-ONLY: mix every clip that has both clip + dialogue "
                          "track, without re-rendering (a flaky re-render could "
@@ -375,10 +387,11 @@ def main(argv=None) -> int:
         total = ok = 0
         for row in rows:
             result = render_track(row, vmap, out_dir, default_synth)
-            for st in result["statuses"]:
+            for st in (str(x) for x in result["statuses"]):
                 total += 1
-                ok += st.endswith(": ok")
-                if not st.endswith(": ok"):
+                if st.endswith(": ok"):
+                    ok += 1
+                else:
                     print(f"  ! {result['clip_id']}: {st}")
             print(f"{result['clip_id']}: {len(result['lines'])} lines -> "
                   f"{Path(result['track']).name if result['track'] else 'NO TRACK'}")
@@ -389,7 +402,8 @@ def main(argv=None) -> int:
         out = demo_mix(args.episode, args.mix, mode=args.mix_mode)
         print(f"demo mix ({args.mix_mode}): {out}")
     if args.mix_all:
-        results = mix_all(args.episode, mode=args.mix_mode)
+        results = mix_all(args.episode, mode=args.mix_mode,
+                          emit_dir=args.emit_mixed)
         counts = {}
         for r in results:
             counts[r["status"]] = counts.get(r["status"], 0) + 1
@@ -400,8 +414,9 @@ def main(argv=None) -> int:
         results = verify_tracks(args.episode, threshold=args.threshold)
         fails = 0
         for r in results:
-            mark = r["status"]
-            fails += mark == "FAIL"
+            mark = str(r["status"])
+            if mark == "FAIL":
+                fails += 1
             line = f"{mark:15} {r['clip_id']:7} {str(r['score'] or '-'):>6}  "
             if r.get("transcript"):
                 line += r["transcript"][:70]
