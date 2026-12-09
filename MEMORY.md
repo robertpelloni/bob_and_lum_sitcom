@@ -20,6 +20,14 @@
    - Character labels in scripts must be **BOB** and **LUM** (never "Rob" or "Lung").
    - Family / Friends: **Chris Papa**, **Shonna** (not Shauna/Shawna), **Agathi** (not Agathie/Agathy), **Ajja**, **Harry** (Halalambos).
 
+## Production Pipeline Architecture (v1.8.x arc, 2026-12-08)
+- **One orchestrator owns dispatch**: `production/run_episode.py` runs the six-stage contract `preflight -> generate -> clip-qc -> gate -> audio -> assemble` with `--from-stage` resume and exit codes 0 (done) / 2 (environment-blocked, human action fixes it) / 1 (stage failed). Tools never call each other across stages — the orchestrator sequences them.
+- **The dual-runtime split is permanent**: edge-tts lives on the default Python, faster-whisper (PyAV) only on `py -3.12`. NO single runtime renders AND verifies. Each pipeline step spawns the interpreter that owns it (`PY` vs `STT_PY` in run_episode).
+- **Clips carry baked-in speech**: generation prompts specify "characters speak the dialogue exactly as written, with lip sync" — measured 184/184 tokens by STT. Never treat clip audio as room tone; mixing TTS on top without `replace` mode double-speaks (STT-caught once).
+- **Fail-visible discipline**: every batch tool (tts_pass, qc_review, voice_lab, mix_all) records per-item status rows (ok / error: ... / clip-pending / track-missing) and never lets one failure sink the batch or silently shorten output.
+- **Test conventions**: `runpy.run_path` + patch through `func.__globals__` (the returned dict is a COPY — never rebind it); fake I/O at the subprocess/synth seam; live runs of every tool are the real verification (they have caught bugs in every tool this arc: wrong dirs, slate bands, short-name filters, double dialogue, mode fall-through).
+- **Shotlist is the source of truth**: clip routing (S1E1/S1E2 dirs, E1-/E2- ids), dialogue text for TTS and gates, durations for QC. `production/voice_map.json` is the cast-voice config (defaults marked not-final pending Robert's pick).
+
 ## Repository Architecture & File Roles
 - `sitcom_final_s1.md`: 12 canonical Season 1 episodes with scene prompts.
 - `sitcom_final_s2.md`: 8 canonical Season 2 episodes plus 6 bonus episodes.

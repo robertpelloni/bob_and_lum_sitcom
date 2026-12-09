@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.29] - 2026-12-08
+### Docs — governance files synced to the v1.8.x reality
+- `ROADMAP.md` Phase 4: the audio line claimed audio synthesis "follows generation" — stale. The audio layer is COMPLETE AHEAD OF GENERATION (voice lab, 70 staged dialogue lines, 30/30 gate-passed tracks, explicit mix policy, orchestrator wiring). Remaining on that line: Robert's voice pick + the generation-gated S1E2 production pass.
+- `MEMORY.md`: new "Production Pipeline Architecture" section capturing the v1.8.x arc's durable traits for every future session: the six-stage orchestrator contract and exit codes, the permanent dual-runtime split (edge-tts vs faster-whisper), the "clips carry baked-in speech" fact (with the double-dialogue lesson), the fail-visible batch discipline, the runpy `__globals__` test convention, and the shotlist-as-source-of-truth rule.
+- Diagnostics note: the LSP server for tts_pass.py is push-only/silent-on-clean (cannot confirm clean either way); pyflakes + the 138-test suite are the working verification.
+
 ## [1.8.28] - 2026-12-08
 ### Pipeline — the audio layer is wired into the orchestrator (the unlock moment is one command)
 - `run_episode.py` gains an **`audio` stage** (between gate and assemble) and an **`--audio {generated,tts}`** flag. Default `generated` keeps the clips' baked-in speech and skips synthesis entirely (behavior identical to v1.8.27). `tts` runs the full voice-map treatment: render (edge-tts on the default python) -> mix -> emit assembly-ready clips -> gate them (faster-whisper on py -3.12) — each sub-step on the runtime that owns it.
