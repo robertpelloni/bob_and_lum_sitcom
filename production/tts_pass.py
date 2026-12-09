@@ -235,32 +235,75 @@ def demo_mix(episode: str, clip_id: str, root: Path = EPS_ROOT) -> Path:
     return out
 
 
+def mix_all(episode: str, root: Path = EPS_ROOT) -> list:
+    """Mix EVERY dialogue clip that has both the rendered clip and its track.
+
+    This is the first watchable "sitcom feel" pass: E1-02..E1-10 with the cast
+    actually talking. Nondestructive — outputs go to production/<EP>/demo/,
+    the rendered clips in clips/ are never touched. Pairing is explicit and
+    fail-visible: a clip still waiting on generation is reported as
+    'clip-pending' (track is done and waiting), not silently skipped.
+    """
+    ep = root / episode
+    results = []
+    for row in clip_rows(episode, root):
+        cid = row["clip_id"]
+        clip = ep / "clips" / f"{cid}.mp4"
+        track = ep / "audio" / f"{cid}.wav"
+        if not track.exists():
+            results.append({"clip_id": cid, "status": "track-missing"})
+        elif not clip.exists():
+            results.append({"clip_id": cid, "status": "clip-pending"})
+        else:
+            try:
+                demo_mix(episode, cid, root)
+                results.append({"clip_id": cid, "status": "mixed"})
+            except Exception as exc:  # noqa: BLE001 — record, don't sink the pass
+                results.append({"clip_id": cid, "status": f"error: {exc}"})
+    return results
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Render per-clip dialogue audio")
     ap.add_argument("--episode", required=True)
     ap.add_argument("--mix", help="clip id to also demo-mix, e.g. E1-03")
+    ap.add_argument("--mix-all", action="store_true",
+                    help="MIX-ONLY: mix every clip that has both clip + dialogue "
+                         "track, without re-rendering (a flaky re-render could "
+                         "rebuild a good track missing a line)")
     args = ap.parse_args(argv)
 
-    vmap = load_voice_map()
-    rows = clip_rows(args.episode)
-    if not rows:
-        print(f"no dialogue rows in shotlist for {args.episode}")
-        return 2
-    out_dir = EPS_ROOT / args.episode / "audio"
-    total = ok = 0
-    for row in rows:
-        result = render_track(row, vmap, out_dir, default_synth)
-        for st in result["statuses"]:
-            total += 1
-            ok += st.endswith(": ok")
-            if not st.endswith(": ok"):
-                print(f"  ! {result['clip_id']}: {st}")
-        print(f"{result['clip_id']}: {len(result['lines'])} lines -> "
-              f"{Path(result['track']).name if result['track'] else 'NO TRACK'}")
-    print(f"tts_pass: {ok}/{total} lines rendered -> {out_dir}")
+    if not args.mix_all:
+        vmap = load_voice_map()
+        rows = clip_rows(args.episode)
+        if not rows:
+            print(f"no dialogue rows in shotlist for {args.episode}")
+            return 2
+        out_dir = EPS_ROOT / args.episode / "audio"
+        total = ok = 0
+        for row in rows:
+            result = render_track(row, vmap, out_dir, default_synth)
+            for st in result["statuses"]:
+                total += 1
+                ok += st.endswith(": ok")
+                if not st.endswith(": ok"):
+                    print(f"  ! {result['clip_id']}: {st}")
+            print(f"{result['clip_id']}: {len(result['lines'])} lines -> "
+                  f"{Path(result['track']).name if result['track'] else 'NO TRACK'}")
+        print(f"tts_pass: {ok}/{total} lines rendered -> {out_dir}")
+    else:
+        total = ok = 1  # mix-only mode: synthesis already done in a prior run
     if args.mix:
         out = demo_mix(args.episode, args.mix)
         print(f"demo mix: {out}")
+    if args.mix_all:
+        results = mix_all(args.episode)
+        counts = {}
+        for r in results:
+            counts[r["status"]] = counts.get(r["status"], 0) + 1
+            if r["status"] != "mixed":
+                print(f"  ! {r['clip_id']}: {r['status']}")
+        print(f"mix-all: {counts}")
     return 0 if ok == total else 1
 
 

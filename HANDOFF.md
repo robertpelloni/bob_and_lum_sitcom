@@ -123,6 +123,10 @@ Built `production/gemini_generate.py` (Edge CDP automation of the Nov 22 recipe:
 - Test-first caught 3 bugs before the live run: AI VOICE parenthetical broke the speaker regex (lowercase), render_track KeyErrors on bare map entries, and a `setattr`-on-dict cleanup poisoning a test class. 13 tests pin the seams.
 - Successor note: voice-map entries only strictly need 'voice'; rate/pitch default. Boundary reads raise named ValueErrors (unreadable/not valid JSON/shotlist unreadable).
 
+### v1.8.23 (2026-12-08) — `tts_pass.py --mix-all`: the watchable dialogue pass
+- S1E1 live: 9 mixed clips (E1-02..E1-10) in `production/S1E1/demo/`, 8 clip-pending (E1-11..E1-18, dialogue done and waiting). `--mix-all` is MIX-ONLY on purpose (never re-renders — protects good tracks from flaky re-synthesis). Suite 127 passed in 29s.
+- Successor: the full episode's audio layer is staged. When generation unlocks: `gen_queue.py --run` for the 22 clips -> `tts_pass.py --episode S1E1` is already done (or re-render ONLY after Robert's voice pick) -> `tts_pass.py --mix-all` -> assemble. The voice pick only changes `production/voice_map.json`.
+
 ## v1.8.13 addendum (2026-12-08) — the STT backend ladder is pinned
 - `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides how the gate hears clips — a silent selection misfire = clips judged on wrong evidence. Pinned: faster-whisper preferred (lazy model, reused), whisper-CLI fallback (scratch files cleaned up), whisper.cpp fallback (never invokes a stray `main` binary), empty-on-failure safe-fail, (None, None) when nothing exists. Plus `load_dialogue` filtering (title cards, empty dialogue, clip filter, dropped trailing columns, missing shotlist = hard stop) and `main()`'s gate exit codes (2/0/1) that `run_episode`'s GATE stage keys off.
 - Suite 68/68. MEMORY.md gained the era's testing conventions (runpy `fn.__globals__` patching, extract-and-test-in-same-turn, fail-safe gate polarity).

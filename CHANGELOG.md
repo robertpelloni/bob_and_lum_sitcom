@@ -3,6 +3,14 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.23] - 2026-12-08
+### Tools — `tts_pass.py --mix-all`: the first watchable dialogue pass
+- Every clip with BOTH a rendered clip and a dialogue track now gets a mixed version (`<clip>_mixed.mp4` in `production/<EP>/demo/`, clips/ untouched). S1E1 live: **9 mixed (E1-02..E1-10), 8 clip-pending (E1-11..E1-18)** — pending clips have their dialogue done and waiting for generation. Pairing is explicit and fail-visible: mixed / clip-pending / track-missing / per-clip error rows.
+- `--mix-all` is deliberately MIX-ONLY (no synthesis): a flaky re-render could rebuild a good track silently missing a line. Render once (no flags), mix any time after. `--mix CLIP` still mixes one clip after rendering.
+### Tests
+- `tests/test_tts_pass.py` +2 (15 total): the pairing contract (mixed/clip-pending/track-missing, only complete pairs mix) and per-clip error tolerance (a failed mix is recorded, never raised mid-pass).
+- Full suite: **127 passed in 29s**.
+
 ## [1.8.22] - 2026-12-08
 ### Tools — `production/tts_pass.py`: the Phase 4 audio pass, un-gated
 - Per-clip dialogue tracks rendered from the shotlist through `production/voice_map.json` (edge-tts, canon presets from the voice direction). **Live S1E1 run: 43/43 lines, zero failures** across E1-02..E1-18 — including the 8 clips still waiting on generation, so their dialogue audio is DONE ahead of the gate. Audible demo mix at `production/S1E1/demo/E1-03_mixed.mp4` (clip audio ducked 0.3 under clear dialogue).

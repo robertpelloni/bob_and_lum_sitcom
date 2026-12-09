@@ -147,5 +147,57 @@ class RenderTrackTests(unittest.TestCase):
         self.assertIsNone(result["track"])
 
 
+class MixAllTests(unittest.TestCase):
+    """Pairing contract for the full mix pass: explicit, fail-visible."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="tt_mix_")
+        self.addCleanup(self._tmp.cleanup)
+        self.ep = Path(self._tmp.name) / "S9E9"
+        (self.ep / "clips").mkdir(parents=True)
+        (self.ep / "audio").mkdir()
+        self._calls = []
+        g = TT["mix_all"].__globals__
+        self._orig = g["demo_mix"]
+        g["demo_mix"] = lambda ep, cid, root: (
+            self._calls.append(cid) or Path(f"{cid}_mixed.mp4"))
+        self.addCleanup(g.__setitem__, "demo_mix", self._orig)
+
+    def _shotlist(self, ids):
+        rows = "\n".join(f'{i},"BOB: hi",10' for i in ids)
+        (self.ep / "shotlist.csv").write_text(
+            "clip_id,dialogue,duration_s\n" + rows + "\n", encoding="utf-8")
+
+    def _touch(self, folder, cid, suffix):
+        (self.ep / folder / f"{cid}{suffix}").write_bytes(b"x")
+
+    def test_pairing_is_explicit_mixed_pending_or_missing(self):
+        self._shotlist(["E9-01", "E9-02", "E9-03"])
+        self._touch("clips", "E9-01", ".mp4")   # clip + track -> mixed
+        self._touch("audio", "E9-01", ".wav")
+        self._touch("audio", "E9-02", ".wav")   # track only -> clip-pending
+        self._touch("clips", "E9-03", ".mp4")   # clip only -> track-missing
+        results = TT["mix_all"]("S9E9", root=Path(self._tmp.name))
+        by_id = {r["clip_id"]: r["status"] for r in results}
+        self.assertEqual(by_id, {"E9-01": "mixed", "E9-02": "clip-pending",
+                                 "E9-03": "track-missing"})
+        self.assertEqual(self._calls, ["E9-01"], "only complete pairs mix")
+
+    def test_mix_failure_is_recorded_per_clip_not_raised(self):
+        self._shotlist(["E9-01", "E9-02"])
+        for cid in ("E9-01", "E9-02"):
+            self._touch("clips", cid, ".mp4")
+            self._touch("audio", cid, ".wav")
+
+        def boom(ep, cid, root):
+            raise RuntimeError("ffmpeg died")
+
+        g = TT["mix_all"].__globals__
+        g["demo_mix"] = boom
+        results = TT["mix_all"]("S9E9", root=Path(self._tmp.name))
+        self.assertTrue(all(r["status"].startswith("error:") for r in results))
+        self.assertEqual(len(results), 2, "one row per clip, none dropped")
+
+
 if __name__ == "__main__":
     unittest.main()
