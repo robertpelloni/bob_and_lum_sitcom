@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.19] - 2026-12-08
+### Tools — `production/qc_review.py`: the E1-01 lesson productized
+- **integrity**: ffprobe verdict per clip — FAIL on zero-byte (the download lesson), missing video stream, unplayable container, or duration outside 5-30s; WARN on missing audio naming the dialogue gate that would fail next. The title-card slate gets its own 1-10s band (it is short BY DESIGN).
+- **review sheet**: contact-sheet PNG with start/mid/end frames of every clip + the 4 reference photos — likeness review becomes one glance at one image. HONEST SCOPE: likeness verdicts stay human (face embeddings are IDEAS.md #3); this makes the human check fast, it does not automate it.
+- Live S1E1 run: **11/11 OK** (title card + E1-01..E1-10, all 10.03s), sheet at `production/S1E1/qc_review_sheet.png`.
+### Bugs the live run caught in the tool itself (tests then pinned both)
+- Scanned the wrong path: content clips live in `production/<EPISODE>/clips/`, not loose beside title-card.mp4 — the first run found only the slate ("0/1").
+- The slate failed the 5-30s clip band at 4.0s; it now has a slate band (1-10s).
+### Performance (measured, honest)
+- Frame extraction is parallelized (4 workers, thread pool; order-preserving). Wall clock for a 10-clip sheet is ~3 min on this box — dominated by Windows Defender scanning each ffmpeg.exe spawn; serial was 214s vs 202s parallel. Documented instead of gold-plated; integrity-only mode runs in ~16s.
+### Tests
+- `tests/test_qc_review.py`: 12 tests — every bad-media classification (zero-byte, no-video, no-audio WARN, corrupt container, ffprobe failure, duration bands incl. slate), the clips/ layout contract, and parallel row ordering.
+
 ## [1.8.18] - 2026-12-08
 ### Docs — governance files synced to the real current state (they had drifted)
 - `TODO.md`: the generation-queue blocker still claimed "CDP :9222 is down" — stale since v1.8.15. Rewritten with the confirmed root cause (provider-layer gate: verified submit, zero response, `Sign in` chrome + `app-upsell-banner`; Veo window / video tier), the true queue size (22 missing non-title clips), and the run command. Added the REAL benchmark result (corpus WER 0.000, base.en) and the two audit tools as completed items.
