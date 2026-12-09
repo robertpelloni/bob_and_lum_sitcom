@@ -3,6 +3,12 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.24] - 2026-12-08
+### Audio — the whole series' dialogue is staged
+- S1E2 dialogue pass: **27/27 lines rendered** (13 dialogue clips, BOB + LUM only — no voice-map gaps) into `production/S1E2/audio/`. `--mix-all` on S1E2 correctly reports **13 clip-pending**: every E2 clip awaits generation with its dialogue done and waiting.
+- Series total staged: 70 dialogue lines (S1E1 43 + S1E2 27). When generation unlocks, both episodes drop straight into `tts_pass.py --mix-all` with zero synthesis left to do (unless Robert's voice pick triggers one re-render).
+- Full suite: **127 passed**.
+
 ## [1.8.23] - 2026-12-08
 ### Tools — `tts_pass.py --mix-all`: the first watchable dialogue pass
 - Every clip with BOTH a rendered clip and a dialogue track now gets a mixed version (`<clip>_mixed.mp4` in `production/<EP>/demo/`, clips/ untouched). S1E1 live: **9 mixed (E1-02..E1-10), 8 clip-pending (E1-11..E1-18)** — pending clips have their dialogue done and waiting for generation. Pairing is explicit and fail-visible: mixed / clip-pending / track-missing / per-clip error rows.
