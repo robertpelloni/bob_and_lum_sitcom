@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.20] - 2026-12-08
+### Docs — successor-facing records caught up
+- `HANDOFF.md`: v1.8.19 block added (qc_review tool, the two live-caught layout/band bugs, the Defender-scans-ffmpeg perf reality, test inventory) so a successor model has the full v1.8.17-v1.8.19 arc.
+- `IDEAS.md` #3: status note — the runnable core (integrity + review sheet) is LIVE as `production/qc_review.py`; only the automatic likeness signal (face embeddings) remains open in that idea.
+- `README.md`: new "Production & QA tooling" table — the entry-point doc now names all five pipeline/QA tools with one-liners and the run_episode exit-code contract.
+- Repo hygiene: removed a stray `PYEOF` scratch file left by a mangled heredoc in an earlier cycle.
+### Tests
+- Full suite: **104 passed** (includes the 12 qc_review tests deferred from v1.8.19), 77s.
+
 ## [1.8.19] - 2026-12-08
 ### Tools — `production/qc_review.py`: the E1-01 lesson productized
 - **integrity**: ffprobe verdict per clip — FAIL on zero-byte (the download lesson), missing video stream, unplayable container, or duration outside 5-30s; WARN on missing audio naming the dialogue gate that would fail next. The title-card slate gets its own 1-10s band (it is short BY DESIGN).

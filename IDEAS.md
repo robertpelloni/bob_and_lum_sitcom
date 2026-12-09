@@ -5,6 +5,7 @@
 > They stay as historical design intent. Section 3 onward is the live backlog.
 
 ## 3. Continuity & Likeness Guard (the E1-01 lesson, productized)
+> **Status 2026-12-08 (v1.8.19):** the runnable core is LIVE as `production/qc_review.py` — mechanical clip integrity (FAIL/WARN verdicts) + a boundary-frame contact sheet that turns likeness review into a one-image human check. What remains open below is the *automatic* likeness signal (face embeddings), which is the only part that can catch a wrong-Likeness render without a human in the loop.
 - E1-01 shipped with the WRONG Lum likeness and nobody caught it until clip recovery. Build a `production/check_likeness.py`:
   - Embed the 4 reference photos (CLIP or face-embedding model) and each clip's boundary frames; flag any clip whose nearest-ref distance exceeds a threshold.
   - Wire into `run_episode.py`'s CLIP-QC stage so a wrong-face render fails the gate, not the review.

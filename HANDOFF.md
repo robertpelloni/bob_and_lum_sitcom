@@ -105,6 +105,13 @@ Built `production/gemini_generate.py` (Edge CDP automation of the Nov 22 recipe:
 - `Page.events` now captures CDP events (bounded deque 500) — they were being dropped before, which would have made any console-error audit blind. Unmatched responses go to the protocol-noise bucket.
 - Successor: the dual-agent deliverable's two columns are now `qa_routes.py` (HTTP matrix) + `qa_cdp_sweep.py` (browser matrix); the Muse.ai column is the only one left, gated on Muse sign-in.
 
+### v1.8.19 (2026-12-08) — `production/qc_review.py`: the E1-01 lesson productized
+- `integrity`: ffprobe verdict per clip — FAIL on zero-byte (the download lesson), no video stream, corrupt container, duration outside 5-30s; WARN on missing audio naming the dialogue gate that fails next. The title-card slate has its own 1-10s band (short BY DESIGN).
+- `--sheet`: contact-sheet PNG (start/mid/end frames per clip + the 4 refs) at `production/<EP>/qc_review_sheet.png` — likeness review is one glance at one image. HONEST SCOPE: the likeness verdict is human (embeddings = IDEAS.md #3); the tool makes the human check fast, it does not fake automation.
+- Live S1E1: 11/11 OK. The live run caught TWO bugs in the tool itself, both now pinned by tests: (1) clips live in `<ep>/clips/`, not loose beside title-card.mp4 (first run scanned the wrong path and found only the slate); (2) the 4s slate failed the clip duration band.
+- Perf reality (measured): frame extraction is thread-pooled but Windows Defender scans every ffmpeg.exe spawn, so a 10-clip sheet is ~3 min wall clock either way (serial 214s vs parallel 202s). Integrity-only mode is ~16s. Don't chase this further — it is a once-per-batch human aid, not a hot loop.
+- Tests: `tests/test_qc_review.py` (12) — every bad-media classification, the clips/ layout contract, slate band, and parallel row ordering.
+
 ## v1.8.13 addendum (2026-12-08) — the STT backend ladder is pinned
 - `tests/test_verify_dialogue_backends.py` (11 tests): `find_backend()` decides how the gate hears clips — a silent selection misfire = clips judged on wrong evidence. Pinned: faster-whisper preferred (lazy model, reused), whisper-CLI fallback (scratch files cleaned up), whisper.cpp fallback (never invokes a stray `main` binary), empty-on-failure safe-fail, (None, None) when nothing exists. Plus `load_dialogue` filtering (title cards, empty dialogue, clip filter, dropped trailing columns, missing shotlist = hard stop) and `main()`'s gate exit codes (2/0/1) that `run_episode`'s GATE stage keys off.
 - Suite 68/68. MEMORY.md gained the era's testing conventions (runpy `fn.__globals__` patching, extract-and-test-in-same-turn, fail-safe gate polarity).

@@ -21,3 +21,18 @@ No produced episodes are in the repo — this is scripts, transcripts, and video
 - Working docs: `VISION.md`, `ROADMAP.md`, `TODO.md`, `HANDOFF.md`, `MEMORY.md`, `CHANGELOG.md`, `DEPLOY.md`
 
 Note: root `.tmp_*.txt` scratch files were archived (not deleted) to `archive/tmp_20261113/` on 2026-11-13. Start the dashboard with `python dashboard.py` or `start_dashboard_hidden.vbs`, then open `http://127.0.0.1:8765` in a browser.
+
+## Production & QA tooling (v1.8.20)
+
+The one-command pipeline is `py -3.12 production/run_episode.py --episode S1E1` (PREFLIGHT -> GENERATE -> CLIP-QC -> GATE -> ASSEMBLE; `--from-stage` resumes; exit 0 done / 2 environment-blocked / 1 stage failed). Supporting tools:
+
+| Tool | What it does |
+| --- | --- |
+| `production/gen_queue.py` | Truthful clip inventory (zero-byte counts as missing); `--run` drives the missing clips through run_episode. |
+| `production/bench_whisper.py` | STT accuracy vs shotlist ground truth (WER, corpus-pooled). Run under `py -3.12`. |
+| `production/qc_review.py` | Per-clip integrity verdicts + a boundary-frame contact sheet for one-glance likeness review. |
+| `production/qa_routes.py` | Dashboard HTTP coverage matrix + route-drift contract (exit 2 on UNCOVERED/STALE). |
+| `production/qa_cdp_sweep.py` | The Edge-CDP browser matrix (console/network telemetry + UI sections + in-page routes). |
+
+See `DEPLOY.md` for the operations manual and `HANDOFF.md` for session history.
+
