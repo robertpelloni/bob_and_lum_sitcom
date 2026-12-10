@@ -10,8 +10,10 @@ was only ever half-true. This orchestrator owns the sequence:
   1. PREFLIGHT  CDP reachable? signed in? ffmpeg + STT backend present?
                 (Exits 2 = "environment blocked" BEFORE generating anything, so
                 a half-finished episode can never be blamed on a dead browser.)
-  2. GENERATE   one gemini_generate run per missing clip (skips clips that
-                already exist — safe to re-run after any interruption).
+  2. GENERATE   missing clips via gen_driver (active provider from
+                production/provider_config.json), then the provider-labelling
+                check — a dirty label fails the stage even if downloads
+                succeeded. Skips clips that already exist (safe to re-run).
   3. CLIP-QC    duration/resolution/audio spec check on every clip.
   4. GATE       verify_dialogue: dialogue must match the shotlist.
   5. ASSEMBLE   assemble.py full episode + boundary frames.
@@ -100,19 +102,25 @@ def preflight(episode, skip_gate):
 
 
 def generate(episode):
-    """Generate only the MISSING clips; existing ones are left untouched."""
-    import gemini_generate as gg
-    rows = gg.shotlist_rows(episode)[1]
-    ids = [r[0] for r in rows if r and r[0].rsplit("-", 1)[-1].isdigit()
-           and gg.load_clip(r[0], episode)["kind"] != "title card"]
-    missing = [i for i in ids if not (gg.clips_dir(episode) / f"{i}.mp4").exists()]
-    print(f"generate: {len(ids) - len(missing)}/{len(ids)} clips already present; "
-          f"missing: {missing or 'none'}")
-    failed = []
-    for cid in missing:
-        r = run([PY, "production/gemini_generate.py", "--clip", cid, "--episode", episode])
-        if r.returncode != 0:
-            failed.append(cid)
+    """Generate only the MISSING clips via the active provider driver.
+
+    Dispatch lives in gen_driver.py so a provider swap is a config change
+    (production/provider_config.json), not a rewrite of this orchestrator.
+    Existing clips are left untouched. After the batch, the labelling check
+    runs and fails the stage if any clip is unlabeled or claims Gemini for a
+    non-Gemini provider.
+    """
+    import gen_driver
+    ok, failed = gen_driver.generate_missing(episode)
+    print(f"generate: {len(ok)} generated, {len(failed)} failed "
+          f"(active_provider={gen_driver.active_provider_id()})")
+    issues = gen_driver.check_labels(episode)
+    if issues:
+        print(f"generate: LABEL CHECK FAIL ({len(issues)})")
+        for i in issues[:12]:
+            print(f"  {i['code']:16} {i['clip_id']}: {i['detail']}")
+        return 1
+    print("generate: label check PASS")
     return 1 if failed else 0
 
 

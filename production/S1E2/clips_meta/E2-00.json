@@ -1,0 +1,11 @@
+{
+  "clip_id": "E2-00",
+  "episode": "S1E2",
+  "provider_id": "ffmpeg-local",
+  "provider_label": "ffmpeg local (no inference)",
+  "claims_gemini": false,
+  "file": "title-card.mp4",
+  "bytes": 18938,
+  "recorded_at": "2026-12-10T18:43:15Z",
+  "note": "backfilled from shotlist generator cell"
+}

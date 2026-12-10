@@ -32,15 +32,6 @@ def fake_stage(calls, name, rc=0):
     return fn
 
 
-def fake_gg(shotlist_rows, clips_dir, kind_of):
-    """A stand-in gemini_generate module (setattr: dynamic by design)."""
-    m = types.ModuleType("gemini_generate")
-    setattr(m, "shotlist_rows", shotlist_rows)
-    setattr(m, "clips_dir", clips_dir)
-    setattr(m, "load_clip", lambda cid, ep: {"kind": kind_of(cid)})
-    return m
-
-
 class StageDispatchTests(unittest.TestCase):
     """Every STAGES entry must actually dispatch — no fall-through holes."""
 
@@ -124,52 +115,37 @@ class StageContractTests(unittest.TestCase):
             self.assertEqual(re.main(), 0)
         self.assertEqual(seen["clips_dir"], "clips")
 
-    def test_generate_only_touches_missing_clips(self):
-        # Idempotence contract: existing clip files are never regenerated.
-        # With every clip present, generate() must spawn nothing and return 0.
+    def test_generate_dispatches_to_driver_and_gates_on_labels(self):
+        # New contract (v1.8.32): generation is provider-agnostic via
+        # gen_driver; the stage fails if the labelling audit is dirty even
+        # when every download succeeded. A clean batch with clean labels is 0.
         import tempfile
+        fake_gd = types.ModuleType("gen_driver")
+        fake_gd.active_provider_id = lambda: "gemini-video"
+        fake_gd.generate_missing = lambda ep: (["E9-02"], [])
+        fake_gd.check_labels = lambda ep: []
         with tempfile.TemporaryDirectory() as td:
-            fake_clips = pathlib.Path(td) / "clips"
-            fake_clips.mkdir()
-            for cid in ("E9-01", "E9-02"):
-                (fake_clips / f"{cid}.mp4").write_bytes(b"x")
-            gg = fake_gg(
-                shotlist_rows=lambda ep: (["clip_id"],
-                                          [["E9-01"], ["E9-02"], ["E9-00"]]),
-                clips_dir=lambda ep: fake_clips,
-                kind_of=lambda cid: "title card" if cid.endswith("-00") else "action")
-
-            def must_not_run(*a, **kw):
-                raise AssertionError(
-                    "generate must not spawn anything when no clip is missing")
-
-            with mock.patch.dict(sys.modules, {"gemini_generate": gg}), \
-                 mock.patch.dict(GLOB, {"run": must_not_run}):
+            del td  # sandbox not needed: gen_driver is fully faked
+            with mock.patch.dict(sys.modules, {"gen_driver": fake_gd}):
                 self.assertEqual(re.generate("S9E9"), 0)
 
-    def test_generate_reports_missing_clips(self):
-        # Inverse contract: a hole in the clips dir means a generation is
-        # attempted for exactly that clip.
-        import tempfile
-        with tempfile.TemporaryDirectory() as td:
-            fake_clips = pathlib.Path(td) / "clips"
-            fake_clips.mkdir()
-            (fake_clips / "E9-01.mp4").write_bytes(b"x")
-            spawned = []
-            gg = fake_gg(
-                shotlist_rows=lambda ep: (["clip_id"], [["E9-01"], ["E9-02"]]),
-                clips_dir=lambda ep: fake_clips,
-                kind_of=lambda cid: "action")
+    def test_generate_fails_when_label_check_is_dirty(self):
+        fake_gd = types.ModuleType("gen_driver")
+        fake_gd.active_provider_id = lambda: "gemini-video"
+        fake_gd.generate_missing = lambda ep: (["E9-02"], [])
+        fake_gd.check_labels = lambda ep: [
+            {"episode": "S9E9", "clip_id": "E9-02", "code": "MISLABEL",
+             "detail": "shotlist claims Gemini for a Muse clip"}]
+        with mock.patch.dict(sys.modules, {"gen_driver": fake_gd}):
+            self.assertEqual(re.generate("S9E9"), 1)
 
-            def record(cmd, **kw):
-                spawned.append([str(c) for c in cmd])
-                return types.SimpleNamespace(returncode=0)
-
-            with mock.patch.dict(sys.modules, {"gemini_generate": gg}), \
-                 mock.patch.dict(GLOB, {"run": record}):
-                self.assertEqual(re.generate("S9E9"), 0)
-            self.assertEqual(len(spawned), 1)
-            self.assertIn("E9-02", spawned[0])
+    def test_generate_fails_when_driver_reports_failures(self):
+        fake_gd = types.ModuleType("gen_driver")
+        fake_gd.active_provider_id = lambda: "gemini-video"
+        fake_gd.generate_missing = lambda ep: ([], ["E9-03"])
+        fake_gd.check_labels = lambda ep: []
+        with mock.patch.dict(sys.modules, {"gen_driver": fake_gd}):
+            self.assertEqual(re.generate("S9E9"), 1)
 
 
 class AssembleClipsDirTests(unittest.TestCase):

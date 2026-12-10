@@ -1,0 +1,4 @@
+{
+  "active_provider": "gemini-video",
+  "_comment": "Swap active_provider when a fallback generator is approved. Known ids live in production/gen_driver.py PROVIDERS. A provider swap is a config change; labelling is machine-checked either way."
+}

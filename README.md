@@ -32,6 +32,7 @@ The one-command pipeline is `py -3.12 production/run_episode.py --episode S1E1` 
 | `production/bench_whisper.py` | STT accuracy vs shotlist ground truth (WER, corpus-pooled). Run under `py -3.12`. |
 | `production/qc_review.py` | Per-clip integrity verdicts + a boundary-frame contact sheet for one-glance likeness review. |
 | `production/animatic.py` | Storyboard animatic from shotlist + refs + staged TTS (Ken Burns stills, PENDING labels) — pacing review before generation quota. |
+| `production/gen_driver.py` | Provider-agnostic generation dispatch + machine-checked provider labelling (never label non-Gemini as Gemini). `--check` / `--backfill` / `--record` / `--generate` / `--inventory`. |
 | `production/qa_routes.py` | Dashboard HTTP coverage matrix + route-drift contract (exit 2 on UNCOVERED/STALE). |
 | `production/qa_cdp_sweep.py` | The Edge-CDP browser matrix (console/network telemetry + UI sections + in-page routes). |
 

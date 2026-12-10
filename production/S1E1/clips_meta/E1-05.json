@@ -1,0 +1,11 @@
+{
+  "clip_id": "E1-05",
+  "episode": "S1E1",
+  "provider_id": "gemini-video",
+  "provider_label": "Google Gemini video (Omni, \"Neon\")",
+  "claims_gemini": true,
+  "file": "clips/E1-05.mp4",
+  "bytes": 4501256,
+  "recorded_at": "2026-12-10T18:33:10Z",
+  "note": "adopted 2026-12-10 from PRODUCTION.md Gemini-chat recovery (E1-01..E1-10 downloaded from Gemini chats; shotlist generator cell was left blank on these rows)"
+}

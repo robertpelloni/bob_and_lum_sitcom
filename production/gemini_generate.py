@@ -438,6 +438,12 @@ async def generate_clip(clip_id, episode=DEFAULT_EPISODE, dry_run=False):
                 print(f"  move retry ({e.__class__.__name__})")
                 continue
             print(f"  saved -> {dst.relative_to(REPO_ROOT)} ({dst.stat().st_size} bytes)")
+            # Provider labelling is machine-checked (gen_driver.py): record the
+            # true generator at file time so "never label non-Gemini as Gemini"
+            # does not depend on anyone remembering to write it down.
+            import gen_driver
+            gen_driver.write_clip_meta(episode, clip_id, "gemini-video",
+                                       note="written by gemini_generate download")
             return dst
     raise RuntimeError("download never landed in Downloads")
 

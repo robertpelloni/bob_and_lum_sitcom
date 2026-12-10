@@ -3,6 +3,22 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.32] - 2026-12-10
+### Tools — `production/gen_driver.py`: provider-agnostic generation + machine-checked labelling
+- **A provider swap is now a config change.** `production/provider_config.json` holds `active_provider` (default `gemini-video`); `gen_driver.py` dispatches missing clips through a named driver (`GeminiDriver` wraps `gemini_generate.py` today; `kling` / `muse-video` are registered for labelling so their clips can be audited before a driver exists). `run_episode.py`'s GENERATE stage owns this dispatch and no longer hard-codes the Gemini CLI.
+- **"Never label non-Gemini output as Gemini" is machine-checked, not remembered.** Every present clip carries a sidecar at `production/<EP>/clips_meta/<id>.json` recording the true `provider_id`. `write_clip_meta` **refuses** a Gemini/Veo claim in the label or note when `claims_gemini` is False. `--check` audits the whole tree: UNLABELED / UNKNOWN_PROVIDER / MISLABEL / DISAGREE / STALE_META, and fails `run_episode`'s GENERATE stage on any issue.
+- Shotlist `generator` cells are classified by keyword (`gemini`/`veo`, `muse`, `kling`, `ffmpeg`/`local`) and must agree with the sidecar when non-empty. Empty cells do **not** invent a provider: `--backfill` writes only classifiable rows; the rest need `--record`.
+- Title-card path truth: `E1-00`/`E2-00` live at `production/<EP>/title-card.mp4`, not under `clips/`. `clip_file()` matches assemble/animatic/qc so title cards are labelled instead of looking permanently missing.
+- Live tree after backfill: **12/12 labelled, `--check` PASS** — 10 Gemini (E1-01..E1-10; E1-04..E1-10 `--record`ed from the PRODUCTION.md Gemini-chat recovery note, since their shotlist `generator` cells were blank) + 2 ffmpeg-local title cards. Queue unchanged: 22 missing non-title clips.
+- CLI: `--check` / `--backfill` / `--record` / `--generate` / `--inventory`.
+### Tests
+- `tests/test_gen_driver.py` (22): generator-cell classifier, provider registry + config hard-stops, write-time refusal of a Gemini claim on Muse/Kling, audit codes (unlabeled / shotlist-Gemini-on-Muse / stale meta / title-card-as-inference), backfill never invents a provider, driverless providers refuse generation, `generate_missing` skips present clips and title cards.
+- `tests/test_run_episode.py`: GENERATE contract rewritten to the driver (dispatch + label-gate fail + driver-failure fail). The old "spawn exactly the missing clip" test moved into `test_gen_driver` where the inventory actually lives.
+- Full suite: **181 passed** (158 prior + 22 new, 2 rewritten in place).
+### Session notes
+- Dual-agent QA re-run green on the live dashboard: `qa_routes.py` 40 PASS / 0 FAIL / 3 SKIP, `qa_cdp_sweep.py` 8/8 sections + 12/12 in-page routes, 0 console findings (2 WARN = deliberate 404 probe).
+- Unblocked repo work, not a technical pivot — Muse.ai consensus skipped again (no direction call to make). Robert's four creative gates (provider path, animatic pacing, voice pick, caption wording) are unchanged.
+
 ## [1.8.31] - 2026-12-10
 ### Tools — `production/animatic.py`: pacing review BEFORE generation quota (IDEAS #5)
 - Storyboard animatic from what already exists: shotlist order, mid-frames of rendered clips (or cycled reference photos labelled `PENDING generation`), and the staged TTS dialogue tracks. Ken Burns stills at 1280x720@24, every segment normalized to stereo AAC so concat cannot choke on mixed stream shapes.
