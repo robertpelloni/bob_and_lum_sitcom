@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.33] - 2026-12-10
+### Tools — `production/clip_custody.py`: watched-folder ingest (IDEAS 2026-12-07 #6)
+- **The downloads gate is closed at the tooling layer too.** Every generation path (Gemini CDP download, a fallback provider, a human drag-drop) lands an mp4 outside the repo — classically Robert's Downloads. Assembly only trusts `production/<EP>/clips/<clip_id>.mp4`, so every recovery so far has been a manual copy. `clip_custody.py` is the custody chain: match a dropped file to a shotlist clip id, verify it against the shotlist specs, hash it, and file it into `clips/` with a provider sidecar. One command, no guessing.
+- **Hard rules encoded in the tool (and pinned by tests):** a file is never invented into a clip id (name must match the shotlist, or the operator passes `--as`); zero-byte / unplayable / wrong-resolution files are REFUSED; an existing clip is never overwritten by default (a different hash on the same clip id is a hard stop — the E1-01 wrong-Lum lesson: backup, don't clobber); provider labelling goes through `gen_driver.write_clip_meta`, so no sidecar is invented from a filename.
+- Name matching is conservative on purpose: word-boundary regex, longest id wins (`E1-1` cannot steal `E1-11`), and UUID soup matches nothing and needs `--as E1-xx --file PATH`. Spec checks: 1280x720 required (FAIL if wrong); duration vs shotlist WARN if Δ>2s, FAIL if Δ>30s (softer than assemble's 0.25s — `assemble --check` stays the strict gate).
+- `--force` on a hash conflict backs the existing clip up to `*.pre-custody.bak` before replacing it. Provider source is `--provider`, else a classifiable shotlist `generator` cell, else the sidecar is left UNLABELED with a `gen_driver.py --record` hint — never guessed from the filename.
+- CLI: `--scan` (plan only), `--scan --ingest` (verify + file matches), `--as CLIP --file PATH` (force-map one file), `--watch --interval N` (poll the watched folder). Title cards land at `production/<EP>/title-card.mp4` via `gen_driver.clip_file`, not under `clips/`.
+### Tests
+- `tests/test_clip_custody.py` (38): `match_clip_id` (longest-wins, UUID no-match, alnum boundary), `probe_media` verdict shapes with a fake runner (missing/zero-byte, ffprobe rc, non-JSON, no-video, unparseable duration, ±audio), `classify_file` actions (unmatched / reject / ingest / conflict / already-present / title-card dst), `ingest_one` no-clobber + force-backup + sidecar-never-invents-provider, scan/format edges.
+- Full suite: **219 passed** (181 prior + 38 new).
+### Session notes
+- Dual-agent QA re-run green: `qa_routes.py` 40 PASS / 0 FAIL / 3 SKIP, `qa_cdp_sweep.py` 8/8 sections + 12/12 in-page routes, 0 console findings (2 WARN = deliberate 404 probe). `gen_driver.py --check` still **PASS, 12/12 labelled**.
+- No direction pivot — Muse.ai consensus skipped. Robert's four creative gates (provider path, animatic pacing, voice pick, caption wording) unchanged.
+
 ## [1.8.32] - 2026-12-10
 ### Tools — `production/gen_driver.py`: provider-agnostic generation + machine-checked labelling
 - **A provider swap is now a config change.** `production/provider_config.json` holds `active_provider` (default `gemini-video`); `gen_driver.py` dispatches missing clips through a named driver (`GeminiDriver` wraps `gemini_generate.py` today; `kling` / `muse-video` are registered for labelling so their clips can be audited before a driver exists). `run_episode.py`'s GENERATE stage owns this dispatch and no longer hard-codes the Gemini CLI.
