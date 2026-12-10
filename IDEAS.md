@@ -16,6 +16,14 @@
 - Keeps the shotlist as the single source of truth; the scorer turns from gatekeeper into casting director.
 
 ## 5. Animatic Before Pixels
+> **Status 2026-12-10 (v1.8.31):** SHIPPED as `production/animatic.py`. Live builds:
+> `production/S1E1/assembled/S1E1_animatic.mp4` (206.5s, 19 segments) and
+> `production/S1E2/assembled/S1E2_animatic.mp4` (158.3s, 15 segments). Missing
+> clips are labelled PENDING on the still and in the report; staged TTS is used
+> when present (scratch TTS optional via the default path). Pacing review is
+> now a 20-minute watch, not a generation-batch wait. Remaining polish: Robert
+> watches both and says whether any shot wants a duration change before the
+> 22-clip queue is spent.
 - Render a storyboard animatic (boundary frames + Ken Burns pan + scratch TTS read of the shotlist dialogue) BEFORE spending generation quota. Review pacing in 20 minutes instead of after 8 clips. ffmpeg-only, zero model cost.
 - Doubles as the S2E1 table-read artifact.
 

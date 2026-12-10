@@ -42,3 +42,6 @@ dashboard_smoke.log
 
 # Regenerable QC artifacts (assembled seam frames; rebuild via production/assemble.py)
 production/*/assembled/seams/
+
+# Animatic scratch (stills/segments; rebuild via production/animatic.py)
+production/*/animatic_work/

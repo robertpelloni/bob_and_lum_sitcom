@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 Version format adheres to Semantic Versioning as defined in `VERSION.md`.
 
+## [1.8.31] - 2026-12-10
+### Tools — `production/animatic.py`: pacing review BEFORE generation quota (IDEAS #5)
+- Storyboard animatic from what already exists: shotlist order, mid-frames of rendered clips (or cycled reference photos labelled `PENDING generation`), and the staged TTS dialogue tracks. Ken Burns stills at 1280x720@24, every segment normalized to stereo AAC so concat cannot choke on mixed stream shapes.
+- **Live builds:** `production/S1E1/assembled/S1E1_animatic.mp4` (206.54s, 19/19 segments) and `production/S1E2/assembled/S1E2_animatic.mp4` (158.29s, 15/15). Missing clips are honest about their state — stills say PENDING, the report table marks them. Audio source is always named (`staged-tts` / `silence` / `scratch-tts`); scratch TTS is optional (`--no-render`) and never overwrites the gated `audio/` tracks.
+- Same duration story as v1.8.30, now visible as watchable pacing: TTS-treated segments that run long (E1-08 12.17s, E1-09 14.82s, E1-10 13.22s, plus several S1E2 beats) stretch their animatic segment instead of being truncated — speech integrity wins, and the table names every over-run.
+- CLI: `--check` plans offline (no ffmpeg, no TTS); `--no-render` refuses synthesis. Report is the same table format as the QC tools.
+- `production/*/animatic_work/` is scratch (gitignored); the animatic MP4s are tracked like the other assemblies.
+### Tests
+- `tests/test_animatic.py` (20): shotlist load + title-card inclusion + garbage-duration fallback; still priority (clip-frame > ref > slate) and ref cycling; duration band/extension contract; kenburns/concat/label command shapes (incl. colon escaping for drawtext); plan pending flags; report format; check-mode offline.
+- Full suite: **158 passed**.
+### Session notes (catch-up 2026-12-10)
+- Edge CDP `:9222` live (Edg/158); dashboard was down and was restarted on `:8765` (v1.8.30). Local dual-agent QA re-run green: `qa_routes.py` 40 PASS / 0 FAIL / 3 SKIP-by-design, `qa_cdp_sweep.py` 8/8 sections + 12/12 in-page routes, 0 console findings (2 WARN = the deliberate 404 probe). `gen_queue.py` inventory reconfirmed: **22 missing non-title clips** (E1-11..E1-18 + E2-01..E2-14).
+- Pi session (`01a25305…`, last real work 2026-12-10 ~02:42Z) reported **Muse.ai signed in** (UnitedBeats workspace) and dispatched a unitedbeats internal-browser audit; that audit thread's tab was later reassigned (`localhost:64033/matters`) and Muse SPA stopped hydrating fresh tabs. That lane is portfolio/unitedbeats work, not this repo — recorded only so a successor does not re-discover it. Muse.ai consensus for *this* repo is still optional (no technical pivot pending); the four steering questions remain Robert's.
+
 ## [1.8.30] - 2026-12-08
 ### Rehearsal — the v1.8.28 audio wiring validated end-to-end (and what it surfaced)
 - Live run of `run_episode.py --episode S1E1 --audio tts --from-stage audio` exercised the full new path: render → mix → emit `clips_tts/` → verify (17/17 tracks PASS the gate) → assemble. **Deliverable: `production/S1E1/assembled/S1E1_partial_E1-00-E1-10-clips_tts.mp4` (103s) — the TTS-treated episode preview**, sitting beside the generated-speech build. Both treatments now coexist because of a naming fix below.
